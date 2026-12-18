@@ -92,6 +92,10 @@ class Nav(private val nc: NavHostController, private val app: AppState) {
     fun go(route: String) { app.isPop = false; tabSwitch = false; nc.navigate(route) { launchSingleTop = true } }
     fun back() { app.isPop = true; tabSwitch = false; if (!nc.popBackStack()) Unit }
     fun tab(route: String) {
+        val cur = nc.currentDestination?.route
+        if (cur == route) return
+        val from = Routes.tabs.indexOf(cur); val to = Routes.tabs.indexOf(route)
+        app.tabDir = if (from < 0 || to >= from) 1f else -1f
         app.isPop = false; tabSwitch = true
         nc.navigate(route) { popUpTo(Routes.Home) { saveState = true }; launchSingleTop = true; restoreState = true }
     }
@@ -108,6 +112,14 @@ fun FlaverApp() {
     val dark = when (app.themeMode) { ThemeMode.Light -> false; ThemeMode.Dark -> true; ThemeMode.System -> isSystemInDarkTheme() }
     val nc = rememberNavController()
     val nav = remember(nc) { Nav(nc, app) }
+    // Dark status-bar icons on the white theme, light icons in dark mode (whatever the phone's own setting is).
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.SideEffect {
+        val window = (view.context as? android.app.Activity)?.window ?: return@SideEffect
+        androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
+        }
+    }
     CompositionLocalProvider(LocalApp provides app, LocalNav provides nav) {
         FlaverTheme(darkTheme = dark) { Shell(nc, nav, app) }
     }

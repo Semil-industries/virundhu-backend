@@ -50,15 +50,16 @@ data class FlaverColors(
     val headerTint: Color,
 )
 
+/** Swiggy-style light theme: pure white canvas, neutral greys, purple only as the accent. */
 val LightFlaver = FlaverColors(
     isDark = false,
-    bg = Color(0xFFF6F4F1),
+    bg = Color.White,
     surface = Color.White,
-    surfaceAlt = Color(0xFFF1EEF4),
-    text = Color(0xFF17121F),
-    textSecondary = Color(0xFF5F5869),
-    textMuted = Color(0xFF8D8697),
-    border = Color(0xFFE9E5EE),
+    surfaceAlt = Color(0xFFF5F2F9),
+    text = Color(0xFF1A1424),
+    textSecondary = Color(0xFF5E5869),
+    textMuted = Color(0xFF938C9E),
+    border = Color(0xFFECE8F1),
     brand = Amethyst.A600,
     brandSoft = Amethyst.A50,
     onBrand = Color.White,
@@ -70,7 +71,7 @@ val LightFlaver = FlaverColors(
     dangerSoft = Color(0xFFFDE6E3),
     warning = Color(0xFFB7791F),
     warningSoft = Color(0xFFFFF6DE),
-    headerTint = Color(0xFFEFE3FB),
+    headerTint = Color(0xFFF6EEFF),
 )
 
 val DarkFlaver = FlaverColors(
@@ -140,3 +141,33 @@ fun FlaverTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable
         MaterialTheme(colorScheme = scheme, typography = FlaverType, content = content)
     }
 }
+
+/** Accent set used to re-colour a screen for a mood or a mode (Food / Takeaway / Cloud kitchen). */
+@Immutable
+data class Tint(val accent: Color, val soft: Color, val wash: Color, val deep: Color)
+
+val FoodTint = Tint(Amethyst.A600, Amethyst.A50, Color(0xFFF6EEFF), Amethyst.A800)
+val TakeawayTint = Tint(Color(0xFFE0712B), Color(0xFFFFEEDF), Color(0xFFFFF3E8), Color(0xFF9A4310))
+val CloudTint = Tint(Color(0xFF138A7E), Color(0xFFDDF4F1), Color(0xFFEAF8F6), Color(0xFF0B5A52))
+
+/** Mood colours: spicy = soft red, comfort = calm sky blue, fresh = leafy green, sweet = rose. */
+fun moodTint(id: String): Tint = when (id) {
+    "spicy" -> Tint(Color(0xFFD9453B), Color(0xFFFFE6E2), Color(0xFFFFF1EE), Color(0xFF8E2018))
+    "comfort" -> Tint(Color(0xFF2F8FD8), Color(0xFFE2F1FD), Color(0xFFEEF7FF), Color(0xFF145A91))
+    "fresh" -> Tint(Color(0xFF3E9B3A), Color(0xFFE6F5DF), Color(0xFFF3FBEA), Color(0xFF1F5E1C))
+    "sweet" -> Tint(Color(0xFFD14A86), Color(0xFFFDE4F0), Color(0xFFFFF0F6), Color(0xFF8A2257))
+    else -> FoodTint
+}
+
+/** Re-colours everything inside [content] that reads Flaver.colors.brand / brandSoft / headerTint. */
+@Composable
+fun Tinted(t: Tint, content: @Composable () -> Unit) {
+    val base = LocalFlaver.current
+    val c = if (base.isDark) base.copy(brand = t.accent, headerTint = t.deep.copy(alpha = 0.35f).compositeOverDark())
+            else base.copy(brand = t.accent, brandSoft = t.soft, headerTint = t.wash)
+    CompositionLocalProvider(LocalFlaver provides c) {
+        MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = t.accent), typography = MaterialTheme.typography, content = content)
+    }
+}
+
+private fun Color.compositeOverDark(): Color = androidx.compose.ui.graphics.lerp(Color(0xFF110A1B), this.copy(alpha = 1f), this.alpha)

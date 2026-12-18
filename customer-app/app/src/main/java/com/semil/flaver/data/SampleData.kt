@@ -49,6 +49,8 @@ object Sample {
         Kitchen("murugan", "Murugan Tiffin Centre", KitchenType.Restaurant, "Tiffin, Filter coffee", "Adyar", 0.9, 4.7, "5.1k", "15–20 mins", 200, R.drawable.food_dosa, "ITEMS AT ₹99", 10, "6:15 PM"),
         Kitchen("ambur", "Ambur Star Biryani", KitchenType.CloudKitchen, "Biryani, Mughlai", "Besant Nagar", 2.6, 4.5, "3.4k", "30–40 mins", 400, R.drawable.food_biryani, "20% OFF UPTO ₹100", 25, "6:50 PM"),
         Kitchen("kothu", "Kothu Street Co.", KitchenType.CloudKitchen, "Street food, Parotta", "Thiruvanmiyur", 3.1, 4.4, "980", "25–35 mins", 250, R.drawable.food_kothu_parotta, "FLAT ₹60 OFF", 15, "6:35 PM"),
+        Kitchen("bowlco", "Chennai Bowl Co.", KitchenType.CloudKitchen, "Rice bowls, Healthy", "Adyar", 1.6, 4.5, "1.1k", "20–25 mins", 220, R.drawable.food_lemon_rice, "BOWLS FROM ₹149", 15, "6:25 PM"),
+        Kitchen("parottalab", "Parotta Lab", KitchenType.CloudKitchen, "Parotta, Salna, Kothu", "Velachery", 3.4, 4.3, "760", "30–35 mins", 260, R.drawable.food_kothu_parotta, "BUY 1 GET 1", 20, "6:55 PM"),
         Kitchen("paati", "Paati's Sunday Meals", KitchenType.HomeFood, "Home-style meals", "Kotturpuram", 1.4, 4.9, "640", "35–45 mins", 280, R.drawable.food_meals, "MADE BY KAMALA R.", 30, "7:00 PM", cook = "Kamala R.", batchLeft = "12 plates left"),
         Kitchen("ammasweets", "Amma's Sweets", KitchenType.HomeFood, "Desserts, Payasam", "Mylapore", 2.4, 4.8, "410", "30–40 mins", 180, R.drawable.food_payasam, "FRESH TODAY", 20, "6:45 PM", cook = "Lakshmi V.", batchLeft = "18 cups left"),
     )

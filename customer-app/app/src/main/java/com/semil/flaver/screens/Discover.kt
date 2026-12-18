@@ -296,13 +296,16 @@ fun MoodScreen(id: String) {
     val dishes = Sample.dishes.filter { if (id == "spicy") it.spicy else it.mood.equals(mood.label, true) }.ifEmpty { Sample.dishes }
     val all = dishes + Sample.dishes.filter { it !in dishes }.take(2)
     val scroll = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else 1000f
-    Box(Modifier.fillMaxSize()) {
+    // Each mood re-colours the whole screen: spicy = soft red, comfort = sky blue, fresh = green, sweet = rose.
+    com.semil.flaver.ui.theme.Tinted(com.semil.flaver.ui.theme.moodTint(id)) {
+    val c = Flaver.colors
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.6f to c.headerTint, 1f to c.bg))) {
         LazyVerticalGrid(GridCells.Fixed(2), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(2) }) {
                 Box(Modifier.bleed(16.dp).fillMaxWidth().height(270.dp).graphicsLayer { translationY = scroll * 0.4f }) {
                     ScrimPhoto(mood.photo, Modifier.fillMaxSize().graphicsLayer { scaleX = 1f + scroll / 2500f; scaleY = scaleX }, shape = RoundedCornerShape(0.dp, 0.dp, 24.dp, 24.dp), strength = 0.9f) {
                         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                            Pill("MOOD", bg = Color(0xFFD93A30), fg = Color.White)
+                            Pill("MOOD", bg = c.brand, fg = Color.White)
                             Spacer(8.dp)
                             Text(mood.label, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
                             Text(mood.tagline, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
@@ -320,6 +323,7 @@ fun MoodScreen(id: String) {
         }
         CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack, Modifier.statusBarsPadding().padding(12.dp)) { nav.back() }
         CartBar(Modifier.align(Alignment.BottomCenter))
+    }
     }
 }
 
@@ -374,7 +378,7 @@ fun CartBar(modifier: Modifier = Modifier) {
     val c = Flaver.colors
     AnimatedVisibility(app.cartCount > 0, modifier, enter = slideInVertically(spring(dampingRatio = 0.6f, stiffness = 300f)) { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut()) {
         Row(Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth().tilt3D(4f).shadow(18.dp, R16, spotColor = c.brand).clip(R16)
-            .background(Brush.horizontalGradient(listOf(Amethyst.A800, Amethyst.A600))).clickable { nav.go(Routes.Cart) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            .background(Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(c.brand, Color.Black, 0.28f), c.brand))).clickable { nav.go(Routes.Cart) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 AnimatedContent(app.cartCount, transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) }, label = "cc") { n ->
                     Text("$n item${if (n > 1) "s" else ""} added", color = Color.White, style = MaterialTheme.typography.titleSmall)
@@ -460,9 +464,15 @@ fun RestaurantScreen(id: String) {
             }
             itemsIndexed(dishes, key = { _, d -> d.id }) { i, d -> DishRow(d, Modifier.padding(horizontal = 16.dp).offset(y = (-56).dp).animateItem().riseIn(i)) { app.openDish = d } }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Collapsing top bar: fades in solid white with the kitchen name once the hero scrolls away.
+        val bar = ((scroll - 380f) / 260f).coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = bar }.shadow((bar * 6).dp, RoundedCornerShape(0.dp)).background(c.bg).statusBarsPadding().height(66.dp))
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack) { nav.back() }
-            Spacer(Modifier.weight(1f))
+            Column(Modifier.weight(1f).graphicsLayer { alpha = bar; translationY = (1f - bar) * 14f * density }) {
+                Text(k.name, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(k.eta, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            }
             CircleIconButton(Icons.Rounded.Search) {}
             var fav by remember { mutableStateOf(false) }
             CircleIconButton(if (fav) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder, tint = if (fav) Color(0xFFD93A30) else c.text) { fav = !fav }

@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -24,49 +25,68 @@ import androidx.compose.ui.platform.LocalDensity
 import com.semil.flaver.LocalApp
 import kotlinx.coroutines.launch
 
-const val NAV_MS = 460
+const val NAV_MS = 540
+
+/** Material "emphasized" curve: quick launch, long soft landing. */
+val Emphasized = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
- * 3D depth navigation: the incoming screen swings in on the Y axis from the edge while the
- * outgoing one recedes (scales down, tilts away, dims). Direction flips on back navigation.
+ * Immersive page motion.
+ * Push: the new page swings in from the edge like a card turning toward you (rotationY + scale,
+ * rounded corners while in flight) while the old page sinks back, shifts aside and dims under a scrim.
+ * Back reverses it. Tabs: a cube turn left or right, by the tab's position in the bottom bar.
  */
 @Composable
 fun Modifier.depthNav(scope: AnimatedVisibilityScope, tab: Boolean): Modifier {
     val app = LocalApp.current
     val p by scope.transition.animateFloat(
-        transitionSpec = { tween(NAV_MS, easing = FastOutSlowInEasing) }, label = "depth",
+        transitionSpec = { tween(NAV_MS, easing = Emphasized) }, label = "depth",
     ) { s -> when (s) { EnterExitState.PreEnter -> 1f; EnterExitState.Visible -> 0f; EnterExitState.PostExit -> -1f } }
     val pop = app.isPop
     val reduce = app.reduceMotion
+    val tabDir = app.tabDir
     val density = LocalDensity.current.density
-    return this.graphicsLayer {
-        cameraDistance = 14f * density
-        if (reduce) { alpha = 1f - kotlin.math.abs(p) * 0.9f; return@graphicsLayer }
-        if (tab) {
-            // Tabs: lift-and-settle — tilt back on X, scale up from slightly below.
+    val corner = 28f * density
+    return this
+        .graphicsLayer {
+            cameraDistance = 16f * density
             val a = kotlin.math.abs(p)
-            rotationX = 8f * p
-            scaleX = 1f - 0.05f * a; scaleY = scaleX
-            translationY = 24f * density * p
-            alpha = 1f - a
-            transformOrigin = TransformOrigin(0.5f, 1f)
-            return@graphicsLayer
+            if (reduce) { alpha = 1f - a * 0.9f; return@graphicsLayer }
+            if (a > 0.001f) { shape = androidx.compose.foundation.shape.RoundedCornerShape(corner * kotlin.math.min(1f, a * 3f)); clip = true }
+            if (tab) {
+                // Cube turn: both faces hinge on the shared edge.
+                val d = tabDir
+                if (p > 0f) {
+                    translationX = d * p * size.width
+                    rotationY = d * p * 38f
+                    transformOrigin = TransformOrigin(if (d > 0) 0f else 1f, 0.5f)
+                } else if (p < 0f) {
+                    translationX = d * p * size.width
+                    rotationY = d * p * 38f
+                    transformOrigin = TransformOrigin(if (d > 0) 1f else 0f, 0.5f)
+                }
+                return@graphicsLayer
+            }
+            val dir = if (pop) -1f else 1f
+            if (p > 0f) { // entering
+                translationX = dir * p * size.width * 0.9f
+                rotationY = -dir * p * 34f
+                val sc = 1f - 0.1f * p; scaleX = sc; scaleY = sc
+                transformOrigin = TransformOrigin(if (dir > 0) 0f else 1f, 0.5f)
+                shadowElevation = 30f * density * (1f - p)
+            } else if (p < 0f) { // exiting
+                val e = -p
+                translationX = -dir * e * size.width * 0.32f
+                rotationY = dir * e * 12f
+                scaleX = 1f - 0.12f * e; scaleY = scaleX
+                transformOrigin = TransformOrigin(if (dir > 0) 1f else 0f, 0.5f)
+            }
         }
-        val dir = if (pop) -1f else 1f
-        if (p > 0f) { // entering
-            translationX = dir * p * size.width
-            rotationY = -dir * p * 28f
-            transformOrigin = TransformOrigin(if (dir > 0) 0f else 1f, 0.5f)
-            shadowElevation = 24f * density * (1f - p)
-        } else if (p < 0f) { // exiting
-            val e = -p
-            translationX = -dir * e * size.width * 0.28f
-            rotationY = dir * e * 10f
-            scaleX = 1f - 0.08f * e; scaleY = scaleX
-            alpha = 1f - 0.35f * e
-            transformOrigin = TransformOrigin(if (dir > 0) 1f else 0f, 0.5f)
+        .drawWithContent {
+            drawContent()
+            // Scrim over the page that is being covered (push) or the one being dismissed (back).
+            if (!reduce && !tab && p < 0f) drawRect(androidx.compose.ui.graphics.Color.Black, alpha = 0.45f * -p)
         }
-    }
 }
 
 /**

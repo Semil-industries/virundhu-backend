@@ -46,6 +46,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import com.semil.flaver.ui.theme.Tinted
+import com.semil.flaver.ui.theme.TakeawayTint
+import com.semil.flaver.LocalApp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -76,19 +81,30 @@ import kotlin.random.Random
 
 private val Peach = Color(0xFFFCE6D6)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TakeawayScreen() {
     val nav = LocalNav.current
-    val c = Flaver.colors
+    val app = LocalApp.current
     var filter by remember { mutableIntStateOf(0) }
     val kitchens = Sample.kitchens.filter { it.type != KitchenType.HomeFood }.sortedBy { it.readyInMin }
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (if (c.isDark) c.headerTint else Peach), 0.3f to c.bg)), contentPadding = PaddingValues(bottom = 120.dp)) {
+    val list = rememberLazyListState()
+    val pinned by remember { derivedStateOf { list.firstVisibleItemIndex >= 1 } }
+    Tinted(TakeawayTint) {
+    val c = Flaver.colors
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+    Box(Modifier.fillMaxWidth().height(260.dp).background(Brush.verticalGradient(listOf(c.headerTint, c.bg))))
+    LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list, contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
                 Text("Takeaway", style = MaterialTheme.typography.displaySmall, color = c.text)
                 Text("Order ahead. Walk in, pick up, go — no queue.", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
             }
         }
+        stickyHeader {
+            ModeTabs(1, pinned) { pick -> if (pick != 1) { app.homeMode = pick; nav.tab(Routes.Home) } }
+        }
+        item { Spacer(16.dp) }
         item { ActiveTicketBanner(Modifier.padding(horizontal = 16.dp)) { nav.go(Routes.Ticket) } }
         item {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -125,7 +141,11 @@ fun TakeawayScreen() {
             }
         }
     }
+    Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(if (pinned) c.bg else Color.Transparent))
+    }
+    }
 }
+
 
 @Composable
 fun ActiveTicketBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -157,7 +177,7 @@ fun SlotScreen(id: String) {
     var sel by remember { mutableStateOf(app.pickupSlot) }
     val evening = listOf(Slot("6:30 PM", "Available"), Slot("6:45 PM", "Available"), Slot("7:00 PM", "Available"), Slot("7:15 PM", "2 left"), Slot("7:30 PM", "Full"), Slot("7:45 PM", "Available"))
     val night = listOf(Slot("8:00 PM", "2 left"), Slot("8:15 PM", "Available"), Slot("8:30 PM", "Available"))
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (if (c.isDark) c.headerTint else Peach), 0.3f to c.bg))) {
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.3f to c.bg))) {
         TopBar("Pickup time", k.name, onBack = { nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().riseIn(0).clip(R16).background(c.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {

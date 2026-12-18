@@ -64,55 +64,149 @@ import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.text.style.TextOverflow
+import com.semil.flaver.ui.theme.CloudTint
+import com.semil.flaver.ui.theme.FoodTint
+import com.semil.flaver.ui.theme.TakeawayTint
+import com.semil.flaver.ui.theme.Tint
+import com.semil.flaver.ui.theme.Tinted
+import com.semil.flaver.ui.theme.moodTint
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
+private const val TABS_INDEX = 3
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen() {
     val nav = LocalNav.current
-    val c = Flaver.colors
+    val app = LocalApp.current
     val list = rememberLazyListState()
-    LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.18f to c.bg, 1f to c.bg)), state = list, contentPadding = PaddingValues(bottom = 120.dp)) {
-        item { HomeHeader() }
-        item {
-            // Hero tilts back in 3D as it scrolls away.
-            val tilt = if (list.firstVisibleItemIndex > 1) 1f else if (list.firstVisibleItemIndex == 1) (list.firstVisibleItemScrollOffset / 600f).coerceIn(0f, 1f) else 0f
-            AiHero(Modifier.padding(horizontal = 16.dp).graphicsLayer {
-                cameraDistance = 14f * density; rotationX = tilt * 28f; alpha = 1f - tilt * 0.6f
-                transformOrigin = TransformOrigin(0.5f, 1f); scaleX = 1f - tilt * 0.06f; scaleY = scaleX
-            }) { nav.go(Routes.AskAi) }
-        }
-        item { ModeSwitch(Modifier.padding(16.dp)) { if (it == 1) nav.tab(Routes.Takeaway) } }
-        item { OfferCarousel() }
-        item { Spacer(24.dp); SectionHeader("What’s your mood today?", "Curated by taste, not just cuisine"); Spacer(14.dp); MoodRow() }
-        item { Spacer(28.dp); SectionHeader("Explore Flaver", "Every world has its own flavour"); Spacer(14.dp); ExploreGrid() }
-        item { Spacer(28.dp); SectionHeader("Takeaway near you", "Order ahead, collect without the queue", action = "See all") { nav.tab(Routes.Takeaway) }; Spacer(14.dp) }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(Sample.kitchens.filter { it.type != KitchenType.HomeFood }) { i, k -> TakeawayMini(k, Modifier.riseIn(i)) { nav.go(Routes.slot(k.id)) } }
+    val scope = rememberCoroutineScope()
+    val mode = if (app.homeMode == 2) 2 else 0
+    val pinned by remember { derivedStateOf { list.firstVisibleItemIndex >= TABS_INDEX } }
+    Tinted(if (mode == 2) CloudTint else FoodTint) {
+        val c = Flaver.colors
+        Box(Modifier.fillMaxSize().background(c.bg)) {
+            // Soft brand wash behind the header that fades as the page scrolls.
+            val wash = if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / 400f).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(260.dp).graphicsLayer { alpha = wash }.background(Brush.verticalGradient(listOf(c.headerTint, c.bg))))
+            LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list, contentPadding = PaddingValues(bottom = 120.dp)) {
+                item(key = "header") { HomeHeader() }
+                item(key = "search") { SearchBar(Modifier.padding(horizontal = 16.dp)) { nav.tab(Routes.Explore) } }
+                item(key = "ads") { Spacer(16.dp); OfferCarousel(); Spacer(8.dp) }
+                stickyHeader(key = "tabs") {
+                    ModeTabs(mode, pinned) { pick ->
+                        when (pick) {
+                            1 -> nav.tab(Routes.Takeaway)
+                            else -> if (pick != mode) {
+                                app.homeMode = pick
+                                if (pinned) scope.launch { list.animateScrollToItem(TABS_INDEX) }
+                            }
+                        }
+                    }
+                }
+                if (mode == 0) foodFeed(nav) else cloudFeed(nav)
             }
+            // Keeps the status-bar strip solid once content scrolls under it.
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(if (pinned) c.bg else Color.Transparent))
         }
-        item { Spacer(28.dp); SectionHeader("From home kitchens", "Cooked fresh today in small batches", action = "See all") { nav.tab(Routes.Explore) }; Spacer(14.dp) }
-        item {
+    }
+}
+
+private val feedIn = tween<Float>(320)
+
+private fun LazyListScope.foodFeed(nav: com.semil.flaver.nav.Nav) {
+    item(key = "f-mood") {
+        Column(Modifier.animateItem(fadeInSpec = feedIn)) {
+            Spacer(20.dp); SectionHeader("What’s on your mind?", "Pick a mood, the app changes colour with it"); Spacer(14.dp); MoodRow()
+        }
+    }
+    item(key = "f-explore") { Column(Modifier.animateItem(fadeInSpec = feedIn)) { Spacer(28.dp); SectionHeader("Explore Flaver", "Every world has its own flavour"); Spacer(14.dp); ExploreGrid() } }
+    item(key = "f-home") {
+        Column(Modifier.animateItem(fadeInSpec = feedIn)) {
+            Spacer(28.dp); SectionHeader("From home kitchens", "Cooked fresh today in small batches", action = "See all") { nav.tab(Routes.Explore) }; Spacer(14.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(Sample.kitchens.filter { it.type == KitchenType.HomeFood }) { i, k -> HomeKitchenCard(k, Modifier.riseIn(i)) { nav.go(Routes.restaurant(k.id)) } }
             }
         }
-        item {
+    }
+    item(key = "f-chips") {
+        Column(Modifier.animateItem(fadeInSpec = feedIn)) {
             Spacer(24.dp)
-            var sel by remember { mutableIntStateOf(-1) }
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                item { FChip("Filters", icon = Icons.Rounded.Tune) }
-                itemsIndexed(listOf("Fast delivery", "Rating 4.0+", "Pure veg", "Offers", "Under ₹300")) { i, t -> FChip(t, selected = sel == i) { sel = if (sel == i) -1 else i } }
-            }
+            FilterRow(listOf("Fast delivery", "Rating 4.0+", "Pure veg", "Offers", "Under ₹300"))
             Spacer(20.dp)
             SectionHeader("Restaurants to explore", "312 open now around Adyar")
+            Spacer(6.dp)
+        }
+    }
+    itemsIndexed(Sample.kitchens.filter { it.type == KitchenType.Restaurant }, key = { _, k -> "f-${k.id}" }) { i, k ->
+        KitchenCard(k, Modifier.animateItem(fadeInSpec = feedIn).padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i)) { nav.go(Routes.restaurant(k.id)) }
+    }
+}
+
+private fun LazyListScope.cloudFeed(nav: com.semil.flaver.nav.Nav) {
+    val cloud = Sample.kitchens.filter { it.type == KitchenType.CloudKitchen }
+    item(key = "c-intro") {
+        val c = Flaver.colors
+        Row(Modifier.animateItem(fadeInSpec = feedIn).padding(16.dp).fillMaxWidth().clip(R20).background(c.brandSoft).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Cloud kitchens", style = MaterialTheme.typography.titleLarge, color = c.text)
+                Spacer(2.dp)
+                Text("Delivery-only brands cooking from hygienic central kitchens near you.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.size(56.dp).clip(CircleShape).background(c.brand), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.SoupKitchen, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            }
+        }
+    }
+    item(key = "c-brands") {
+        val c = Flaver.colors
+        Column(Modifier.animateItem(fadeInSpec = feedIn)) {
+            SectionHeader("Top brands", "Most ordered this week")
             Spacer(14.dp)
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                itemsIndexed(cloud) { i, k ->
+                    Column(Modifier.width(84.dp).riseIn(i).tilt3D(10f, 0.92f).noRippleClick { nav.go(Routes.restaurant(k.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(76.dp).shadow(8.dp, CircleShape, spotColor = c.brand).clip(CircleShape).border(2.dp, c.brand, CircleShape).padding(3.dp)) { Photo(k.cover, Modifier.fillMaxSize(), CircleShape) }
+                        Spacer(8.dp)
+                        Text(k.name, style = MaterialTheme.typography.labelMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
         }
-        itemsIndexed(Sample.kitchens.filter { it.type != KitchenType.HomeFood }) { i, k ->
-            KitchenCard(k, Modifier.padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i)) { nav.go(Routes.restaurant(k.id)) }
+    }
+    item(key = "c-chips") {
+        Column(Modifier.animateItem(fadeInSpec = feedIn)) {
+            Spacer(24.dp)
+            FilterRow(listOf("Under 30 mins", "Rating 4.0+", "Bowls", "Biryani", "Offers"))
+            Spacer(20.dp)
+            SectionHeader("All cloud kitchens", "${cloud.size * 18} delivering to Adyar")
+            Spacer(6.dp)
         }
+    }
+    itemsIndexed(cloud, key = { _, k -> "c-${k.id}" }) { i, k ->
+        KitchenCard(k, Modifier.animateItem(fadeInSpec = feedIn).padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i)) { nav.go(Routes.restaurant(k.id)) }
+    }
+}
+
+@Composable
+private fun FilterRow(labels: List<String>) {
+    var sel by remember { mutableIntStateOf(-1) }
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { FChip("Filters", icon = Icons.Rounded.Tune) }
+        itemsIndexed(labels) { i, t -> FChip(t, selected = sel == i) { sel = if (sel == i) -1 else i } }
     }
 }
 
@@ -120,7 +214,7 @@ fun HomeScreen() {
 private fun HomeHeader() {
     val c = Flaver.colors
     val nav = LocalNav.current
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).clip(R12).clickable { nav.go(Routes.Location) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.LocationOn, null, tint = c.brand, modifier = Modifier.size(20.dp))
@@ -128,8 +222,10 @@ private fun HomeHeader() {
                 Text("Home", style = MaterialTheme.typography.titleLarge, color = c.text)
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.text)
             }
-            Text("12/4, 2nd Cross St, Adyar, Chennai", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+            Text("12/4, 2nd Cross St, Adyar, Chennai", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        AiButton { nav.go(Routes.AskAi) }
+        Spacer(Modifier.width(10.dp))
         CircleIconButton(Icons.Outlined.Notifications, size = 42.dp) { nav.go(Routes.Notifications) }
         Spacer(Modifier.width(10.dp))
         Box(Modifier.pressScale(0.9f).size(42.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(c.surface).clickable { nav.tab(Routes.Profile) }, contentAlignment = Alignment.Center) {
@@ -138,74 +234,93 @@ private fun HomeHeader() {
     }
 }
 
-/** The Flaver AI hero — food orbs orbit a glowing core on a tilted 3D ellipse. */
+/** Compact entry to Flaver AI: a purple orb whose light ring slowly turns, with a sparkle. */
 @Composable
-fun AiHero(modifier: Modifier = Modifier, onTap: () -> Unit) {
+fun AiButton(onClick: () -> Unit) {
     val app = LocalApp.current
-    val t = rememberInfiniteTransition(label = "orbit")
-    val angle by t.animateFloat(0f, (2 * Math.PI).toFloat(), infiniteRepeatable(tween(if (app.reduceMotion) 60000 else 14000, easing = LinearEasing)), label = "a")
-    val breathe by t.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "b")
-    val spark by t.animateFloat(0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "s")
-    val orbs = listOf(R.drawable.food_chettinad_chicken, R.drawable.food_idli, R.drawable.food_dosa, R.drawable.food_payasam, R.drawable.food_biryani, R.drawable.food_lemon_rice)
-    Box(
-        modifier.fillMaxWidth().height(250.dp).tilt3D(4f, 0.98f)
-            .shadow(20.dp, R24, spotColor = Amethyst.A600, ambientColor = Amethyst.A800)
-            .clip(R24)
-            .background(Brush.linearGradient(listOf(Color(0xFF3A1766), Amethyst.A600, Color(0xFF9A5ED6))))
-            .drawBehind {
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), center = center.copy(y = size.height * 0.38f), radius = size.width * 0.45f))
-            }
-            .clickable(onClick = onTap),
-    ) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Pill("FLAVER AI", bg = Color.White.copy(alpha = 0.16f), fg = Color.White, icon = Icons.Rounded.AutoAwesome)
-            Pill("தமிழ் · EN", bg = Color.White.copy(alpha = 0.16f), fg = Color.White, icon = Icons.Outlined.Translate)
-        }
-        BoxWithConstraints(Modifier.fillMaxWidth().height(150.dp).padding(top = 22.dp)) {
-            val cx = maxWidth / 2; val cy = 62.dp
-            orbs.forEachIndexed { i, res ->
-                val a = angle + i * (2 * Math.PI / orbs.size).toFloat()
-                val depth = (sin(a) + 1f) / 2f // 0 = back, 1 = front
-                val x = cx + (maxWidth * 0.38f) * cos(a)
-                val y = cy + 30.dp * sin(a)
-                val s = lerp(22f, 46f, depth).dp
-                Box(Modifier.zIndex(depth * 10f).offset(x = x - s / 2, y = y - s / 2).size(s).graphicsLayer { alpha = 0.55f + 0.45f * depth }
-                    .shadow((depth * 8).dp, CircleShape).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape)) {
-                    Photo(res, Modifier.fillMaxSize(), CircleShape)
-                }
-            }
-            Box(Modifier.zIndex(5f).offset(x = cx - 36.dp, y = cy - 36.dp).size(72.dp).graphicsLayer { scaleX = breathe; scaleY = breathe }
-                .shadow(24.dp, CircleShape, spotColor = Color.White).clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color.White, Amethyst.A200, Amethyst.A400))), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Amethyst.A600, modifier = Modifier.size(30.dp).graphicsLayer { rotationZ = spark; cameraDistance = 8f * density; rotationY = spark })
-            }
-        }
-        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("What's your mood now?", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp)
-            Spacer(8.dp)
-            Pill("Tap to ask Flaver", bg = Color.White.copy(alpha = 0.18f), fg = Color.White, icon = Icons.Rounded.AutoAwesome, modifier = Modifier.border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape))
+    val t = rememberInfiniteTransition(label = "ai")
+    val turn by t.animateFloat(0f, 360f, infiniteRepeatable(tween(if (app.reduceMotion) 20000 else 3200, easing = LinearEasing)), label = "turn")
+    val glow by t.animateFloat(0.85f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow")
+    Box(Modifier.pressScale(0.88f).size(42.dp).noRippleClick(onClick), contentAlignment = Alignment.Center) {
+        Box(Modifier.matchParentSize().graphicsLayer { rotationZ = turn }.clip(CircleShape)
+            .background(Brush.sweepGradient(listOf(Amethyst.A400, Color(0xFFFFB86B), Amethyst.A200, Amethyst.A600, Amethyst.A400))))
+        Box(Modifier.size(36.dp).graphicsLayer { scaleX = glow; scaleY = glow }.shadow(6.dp, CircleShape, spotColor = Amethyst.A600).clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Amethyst.A800, Amethyst.A600))), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.AutoAwesome, "Ask Flaver AI", tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
 }
 
 @Composable
-private fun ModeSwitch(modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+private fun SearchBar(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Flaver.colors
-    var sel by remember { mutableIntStateOf(0) }
-    val items = listOf(Icons.Rounded.RamenDining to "Food", Icons.Outlined.ShoppingBag to "Takeaway", Icons.Outlined.SoupKitchen to "Home kitchen")
-    BoxWithConstraints(modifier.fillMaxWidth().height(48.dp).clip(R16).background(c.surfaceAlt).padding(4.dp)) {
-        val w = maxWidth / 3
-        val x by animateDpAsState(w * sel, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 400f), label = "seg")
-        Box(Modifier.offset(x = x).width(w).fillMaxHeight().shadow(4.dp, R12).clip(R12).background(c.surface))
-        Row(Modifier.fillMaxSize()) {
-            items.forEachIndexed { i, (ic, t) ->
-                Row(Modifier.weight(1f).fillMaxHeight().noRippleClick { sel = i; onPick(i) }, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    Icon(ic, null, tint = if (sel == i) c.text else c.textSecondary, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(t, style = MaterialTheme.typography.labelMedium, color = if (sel == i) c.text else c.textSecondary, fontWeight = if (sel == i) FontWeight.Bold else FontWeight.Medium)
+    val hints = listOf("biryani", "dosa", "Chettinad chicken", "payasam")
+    var i by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(2600); i = (i + 1) % hints.size } }
+    Row(modifier.fillMaxWidth().height(50.dp).shadow(3.dp, R16, spotColor = Color(0x22000000)).clip(R16).background(c.surface).border(1.dp, c.border, R16).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Search, null, tint = c.textSecondary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Search for ", style = MaterialTheme.typography.bodyLarge, color = c.textMuted)
+        // Rolling hint, like Swiggy's search bar.
+        androidx.compose.animation.AnimatedContent(hints[i], transitionSpec = {
+            (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
+        }, label = "hint", modifier = Modifier.weight(1f)) { h -> Text("‘$h’", style = MaterialTheme.typography.bodyLarge, color = c.textMuted) }
+        Box(Modifier.width(1.dp).height(22.dp).background(c.border))
+        Spacer(Modifier.width(12.dp))
+        Icon(Icons.Rounded.Mic, "Voice search", tint = c.brand, modifier = Modifier.size(22.dp))
+    }
+}
+
+data class ModeItem(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val tint: Tint)
+
+val Modes = listOf(
+    ModeItem("Food", Icons.Rounded.RamenDining, FoodTint),
+    ModeItem("Takeaway", Icons.Outlined.ShoppingBag, TakeawayTint),
+    ModeItem("Cloud kitchen", Icons.Outlined.SoupKitchen, CloudTint),
+)
+
+/**
+ * Food / Takeaway / Cloud kitchen switch. Used as a sticky header on Home and Takeaway: while it
+ * scrolls normally the icons sit in coloured tiles; once it pins to the top the tiles fold away
+ * and it becomes a slim tab bar with a sliding underline in the selected mode's colour.
+ */
+@Composable
+fun ModeTabs(selected: Int, pinned: Boolean, onPick: (Int) -> Unit) {
+    val c = Flaver.colors
+    val fold by animateFloatAsState(if (pinned) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "fold")
+    val accent by animateColorAsState(Modes[selected].tint.accent, tween(300), label = "accent")
+    Column(Modifier.fillMaxWidth().shadow((fold * 8).dp, RoundedCornerShape(0.dp), clip = false, spotColor = Color(0x33000000)).background(c.bg)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            val w = maxWidth / 3
+            val x by animateDpAsState(w * selected, spring(dampingRatio = 0.72f, stiffness = 420f), label = "x")
+            Row(Modifier.fillMaxWidth()) {
+                Modes.forEachIndexed { i, m ->
+                    val on = i == selected
+                    val lift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
+                    Column(Modifier.weight(1f).pressScale(0.94f).noRippleClick { onPick(i) }.padding(top = (10 * (1 - fold) + 8 * fold).dp, bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        val tile = (54 * (1 - fold)).dp
+                        if (tile > 1.dp) {
+                            Box(Modifier.size(tile).graphicsLayer { alpha = 1f - fold; translationY = -lift * 3f * density; cameraDistance = 10f * density; rotationY = (1 - lift) * 0f }
+                                .shadow((lift * 8).dp, R16, spotColor = m.tint.accent).clip(R16)
+                                .background(if (on) Brush.linearGradient(listOf(m.tint.accent, m.tint.deep)) else Brush.linearGradient(listOf(m.tint.soft, m.tint.soft))),
+                                contentAlignment = Alignment.Center) {
+                                Icon(m.icon, null, tint = if (on) Color.White else m.tint.accent, modifier = Modifier.size(26.dp))
+                            }
+                            Spacer((6 * (1 - fold)).dp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (fold > 0.5f) { Icon(m.icon, null, tint = if (on) m.tint.accent else c.textSecondary, modifier = Modifier.size(16.dp).graphicsLayer { alpha = (fold - 0.5f) * 2f }); Spacer(Modifier.width(5.dp)) }
+                            Text(m.label, style = MaterialTheme.typography.labelLarge, fontSize = 14.sp,
+                                color = if (on) m.tint.accent else c.textSecondary, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
                 }
             }
+            Box(Modifier.align(Alignment.BottomStart).offset(x = x + w * 0.2f).width(w * 0.6f).height(3.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(accent))
         }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
     }
 }
 
@@ -219,7 +334,7 @@ private fun OfferCarousel() {
     val offers = listOf(
         Offer("TODAY ONLY", "Flat 40% off\nChettinad specials", "Use FLAVER40", R.drawable.food_chettinad_chicken),
         Offer("TAKEAWAY", "Skip the queue,\nsave ₹60", "Pickup from 6:30 PM", R.drawable.place_restaurant),
-        Offer("HOME KITCHENS", "Sunday meals\nby Paati", "12 plates left", R.drawable.food_meals),
+        Offer("CLOUD KITCHENS", "Rice bowls\nfrom ₹149", "Delivered in 25 mins", R.drawable.food_biryani),
     )
     val pager = rememberPagerState { offers.size }
     LaunchedEffect(pager) { while (true) { delay(4200); pager.animateScrollToPage((pager.currentPage + 1) % offers.size) } }
@@ -257,11 +372,12 @@ private fun MoodRow() {
     val nav = LocalNav.current
     val c = Flaver.colors
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        itemsIndexed(Sample.moods + Sample.moods.take(2).map { it.copy(id = it.id) }) { i, m ->
+        itemsIndexed(Sample.moods) { i, m ->
+            val mt = moodTint(m.id)
             Column(Modifier.riseIn(i).tilt3D(10f, 0.92f).noRippleClick { nav.go(Routes.mood(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(76.dp).shadow(10.dp, CircleShape, spotColor = Color(0x55000000)).clip(CircleShape).border(2.dp, c.surface, CircleShape)) { Photo(m.photo, Modifier.fillMaxSize(), CircleShape) }
+                Box(Modifier.size(80.dp).shadow(10.dp, CircleShape, spotColor = mt.accent).clip(CircleShape).background(mt.soft).border(2.5.dp, mt.accent, CircleShape).padding(4.dp)) { Photo(m.photo, Modifier.fillMaxSize(), CircleShape) }
                 Spacer(8.dp)
-                Text(m.label, style = MaterialTheme.typography.labelMedium, color = c.text)
+                Text(m.label, style = MaterialTheme.typography.labelMedium, color = mt.accent, fontWeight = FontWeight.Bold)
             }
         }
     }

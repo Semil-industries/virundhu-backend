@@ -10,6 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.navigation.compose.rememberNavController
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.semil.flaver.data.Sample
@@ -34,7 +36,7 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun shot(name: String, dark: Boolean = false, tab: String? = null, settle: Long = 2200, setup: AppState.() -> Unit = {}, content: @Composable () -> Unit) {
+    private fun shot(name: String, dark: Boolean = false, tab: String? = null, settle: Long = 2200, setup: AppState.() -> Unit = {}, scrollPx: Float = 0f, content: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             val app = remember { AppState().apply(setup) }
@@ -51,6 +53,10 @@ class ScreenshotTest {
             }
         }
         rule.mainClock.advanceTimeBy(settle)
+        if (scrollPx > 0f) {
+            rule.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.8f), androidx.compose.ui.geometry.Offset(centerX, height * 0.8f - scrollPx), 400) }
+            rule.mainClock.advanceTimeBy(1500)
+        }
         rule.onRoot().captureRoboImage("screenshots/$name.png")
     }
 
@@ -79,4 +85,11 @@ class ScreenshotTest {
     @Test fun s23_profile() = shot("23_profile", tab = Routes.Profile) { ProfileScreen() }
     @Test fun s24_settings() = shot("24_settings") { SettingsScreen() }
     @Test fun s25_home_dark() = shot("25_home_dark", dark = true, tab = Routes.Home) { HomeScreen() }
+    @Test fun s26_home_pinned() = shot("26_home_tabs_pinned", tab = Routes.Home, scrollPx = 1500f) { HomeScreen() }
+    @Test fun s27_home_cloud() = shot("27_home_cloud_kitchen", tab = Routes.Home, setup = { homeMode = 2 }) { HomeScreen() }
+    @Test fun s28_mood_comfort() = shot("28_mood_comfort") { MoodScreen("comfort") }
+    @Test fun s29_mood_fresh() = shot("29_mood_fresh") { MoodScreen("fresh") }
+    @Test fun s30_mood_sweet() = shot("30_mood_sweet") { MoodScreen("sweet") }
+    @Test fun s31_restaurant_scrolled() = shot("31_restaurant_scrolled", scrollPx = 1400f) { RestaurantScreen("kongu") }
+    @Test fun s32_takeaway_pinned() = shot("32_takeaway_tabs_pinned", tab = Routes.Takeaway, scrollPx = 900f) { TakeawayScreen() }
 }

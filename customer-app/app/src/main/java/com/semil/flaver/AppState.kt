@@ -15,7 +15,9 @@ enum class ThemeMode { Light, Dark, System }
 @Stable
 class AppState {
     val cart = mutableStateMapOf<String, Int>()
-    var themeMode by mutableStateOf(ThemeMode.System)
+    var themeMode by mutableStateOf(ThemeMode.Light)
+    /** Home feed mode: 0 = Food, 1 = Takeaway, 2 = Cloud kitchen. */
+    var homeMode by mutableStateOf(0)
     var reduceMotion by mutableStateOf(false)
     var tamilVoice by mutableStateOf(true)
     var haptics by mutableStateOf(true)
@@ -29,6 +31,8 @@ class AppState {
 
     /** true while the latest navigation was a back/pop — drives 3D transition direction. */
     var isPop by mutableStateOf(false)
+    /** +1 when switching to a tab on the right, -1 to the left: drives the cube turn. */
+    var tabDir by mutableStateOf(1f)
 
     val cartCount by derivedStateOf { cart.values.sum() }
     val itemTotal by derivedStateOf { cart.entries.sumOf { (id, q) -> Sample.dish(id).price * q } }
