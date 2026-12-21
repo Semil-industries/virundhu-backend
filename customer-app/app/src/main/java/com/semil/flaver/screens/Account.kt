@@ -59,7 +59,6 @@ import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 
@@ -73,6 +72,14 @@ fun OrdersScreen() {
     val app = LocalApp.current
     val c = Flaver.colors
     var f by remember { mutableIntStateOf(0) }
+    val past = remember(f) {
+        listOf(
+            Triple("ambur", "Mutton Biryani × 1, Raita", "28 Nov · 8:14 PM · ₹389" to "Delivered"),
+            Triple("murugan", "Ghee Roast × 2, Filter Coffee", "25 Nov · 9:02 AM · ₹236" to "Takeaway · P-017"),
+            Triple("amma", "Chettinad Chicken × 1, Parotta × 2", "19 Nov · 1:30 PM · ₹349" to "Delivered"),
+            Triple("paati", "Sunday Meals × 2", "16 Nov · 12:45 PM · ₹398" to "Delivered"),
+        ).filter { f == 0 || (f == 2) == it.third.second.startsWith("Takeaway") || f == 3 }
+    }
     LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (if (c.isDark) c.headerTint else BlueTint), 0.25f to c.bg)), contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
             Text("Your orders", style = MaterialTheme.typography.displaySmall, color = c.text, modifier = Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp))
@@ -84,14 +91,14 @@ fun OrdersScreen() {
             Spacer(8.dp)
         }
         if (f != 2) item {
-            FCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().riseIn(0).tilt3D(4f)) {
+            FCard(Modifier.padding(horizontal = 16.dp).fillMaxWidth().riseIn(0)) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Photo(R.drawable.food_chettinad_chicken, Modifier.size(52.dp), R12); Spacer(Modifier.width(12.dp))
+                        Photo(R.drawable.food_chettinad_chicken_thumb, Modifier.size(52.dp), R12); Spacer(Modifier.width(12.dp))
                         Column { Text("Chettinad Mess", style = MaterialTheme.typography.titleMedium, color = c.text); Text("Arriving in 18 min · Rider Karthik", style = MaterialTheme.typography.bodySmall, color = c.success) }
                     }
                     Spacer(12.dp)
-                    ProgressSegments(1, 0, 0.62f)
+                    ProgressSegments(1, 0, { 0.62f })
                     Spacer(12.dp)
                     SecondaryButton("Track order", Modifier.fillMaxWidth(), icon = Icons.Rounded.NearMe) { nav.go(Routes.Tracking) }
                 }
@@ -100,17 +107,11 @@ fun OrdersScreen() {
         }
         if (f != 1) item { ActiveTicketBanner(Modifier.padding(horizontal = 16.dp).riseIn(1)) { nav.go(Routes.Ticket) } }
         item { Spacer(22.dp); Overline("Past orders", Modifier.padding(horizontal = 20.dp)); Spacer(8.dp) }
-        val past = listOf(
-            Triple("ambur", "Mutton Biryani × 1, Raita", "28 Nov · 8:14 PM · ₹389" to "Delivered"),
-            Triple("murugan", "Ghee Roast × 2, Filter Coffee", "25 Nov · 9:02 AM · ₹236" to "Takeaway · P-017"),
-            Triple("amma", "Chettinad Chicken × 1, Parotta × 2", "19 Nov · 1:30 PM · ₹349" to "Delivered"),
-            Triple("paati", "Sunday Meals × 2", "16 Nov · 12:45 PM · ₹398" to "Delivered"),
-        ).filter { f == 0 || (f == 2) == it.third.second.startsWith("Takeaway") || f == 3 }
         itemsIndexed(past) { i, (kid, items, meta) ->
             val k = Sample.kitchen(kid)
             Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).riseIn(i + 2).clip(R20).background(c.surface).border(1.dp, c.border, R20).padding(14.dp)) {
                 Row {
-                    Photo(k.cover, Modifier.size(56.dp), R12); Spacer(Modifier.width(12.dp))
+                    Photo(thumb(k.cover), Modifier.size(56.dp), R12); Spacer(Modifier.width(12.dp))
                     Column { Text(k.name, style = MaterialTheme.typography.titleMedium, color = c.text); Text(items, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary); Text(meta.first, style = MaterialTheme.typography.bodySmall, color = c.textMuted) }
                 }
                 Spacer(12.dp)
@@ -189,7 +190,7 @@ fun ProfileScreen() {
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.3f to c.bg)).verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 16.dp)) {
         Spacer(16.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp).tilt3D(15f).shadow(10.dp, CircleShape).clip(CircleShape).background(Color(0xFF17121F)), contentAlignment = Alignment.Center) { Text("S", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+            Box(Modifier.size(64.dp).shadow(10.dp, CircleShape).clip(CircleShape).background(Color(0xFF17121F)), contentAlignment = Alignment.Center) { Text("S", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) { Text("Semil", style = MaterialTheme.typography.headlineSmall, color = c.text); Text("+91 98xxx xx210 · Chennai", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) }
             Text("Edit", style = MaterialTheme.typography.labelLarge, color = c.text, modifier = Modifier.clip(R12).clickable {}.padding(8.dp))
@@ -201,7 +202,7 @@ fun ProfileScreen() {
             }
         }
         Spacer(20.dp)
-        Row(Modifier.fillMaxWidth().riseIn(3).tilt3D(6f).shadow(16.dp, R20, spotColor = Amethyst.A900).clip(R20).background(Brush.linearGradient(listOf(Amethyst.A900, Color(0xFF3A1766)))).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().riseIn(3).shadow(16.dp, R20, spotColor = Amethyst.A900).clip(R20).background(Brush.linearGradient(listOf(Amethyst.A900, Color(0xFF3A1766)))).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("FLAVER PLUS", style = MaterialTheme.typography.labelSmall, color = Amethyst.A200)
                 Text("Free delivery + priority pickup", style = MaterialTheme.typography.titleMedium, color = Color.White)

@@ -73,7 +73,6 @@ import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
@@ -87,7 +86,7 @@ fun TakeawayScreen() {
     val nav = LocalNav.current
     val app = LocalApp.current
     var filter by remember { mutableIntStateOf(0) }
-    val kitchens = Sample.kitchens.filter { it.type != KitchenType.HomeFood }.sortedBy { it.readyInMin }
+    val kitchens = remember { Sample.kitchens.filter { it.type != KitchenType.HomeFood }.sortedBy { it.readyInMin } }
     val list = rememberLazyListState()
     val pinned by remember { derivedStateOf { list.firstVisibleItemIndex >= 1 } }
     Tinted(TakeawayTint) {
@@ -109,7 +108,7 @@ fun TakeawayScreen() {
         item {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Icons.Outlined.ShoppingBag to "1. Order ahead", Icons.Outlined.Schedule to "2. Pick a slot", Icons.Outlined.QrCode2 to "3. Show code").forEachIndexed { i, (ic, t) ->
-                    Column(Modifier.weight(1f).riseIn(i).tilt3D(10f).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(12.dp)) {
+                    Column(Modifier.weight(1f).riseIn(i).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(12.dp)) {
                         Icon(ic, null, tint = c.brand, modifier = Modifier.size(22.dp)); Spacer(10.dp)
                         Text(t, style = MaterialTheme.typography.labelMedium, color = c.text)
                     }
@@ -128,7 +127,7 @@ fun TakeawayScreen() {
             Spacer(8.dp)
         }
         itemsIndexed(kitchens) { i, k ->
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i).tilt3D(5f, 0.98f).clip(R20).clickable { nav.go(Routes.slot(k.id)) }) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i).pressScale(0.98f).clip(R20).clickable { nav.go(Routes.slot(k.id)) }) {
                 Box {
                     Photo(k.cover, Modifier.fillMaxWidth().height(180.dp), R20)
                     Pill("Ready in ${k.readyInMin} min", Modifier.align(Alignment.BottomStart).padding(12.dp), icon = Icons.Rounded.Schedule)
@@ -150,14 +149,14 @@ fun TakeawayScreen() {
 @Composable
 fun ActiveTicketBanner(modifier: Modifier = Modifier, onClick: () -> Unit) {
     val prog = rememberInfiniteTransition(label = "tb").animateFloat(0.35f, 0.7f, infiniteRepeatable(tween(3000), RepeatMode.Reverse), label = "p")
-    Row(modifier.fillMaxWidth().tilt3D(6f).shadow(14.dp, R20, spotColor = Amethyst.A900).clip(R20).background(Amethyst.A900).clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().pressScale(0.98f).shadow(14.dp, R20, spotColor = Amethyst.A900).clip(R20).background(Amethyst.A900).clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("P-042", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, modifier = Modifier.clip(R12).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 10.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("Preparing · ready at 6:55 PM", color = Color.White, style = MaterialTheme.typography.titleSmall)
             Text("Kongu Spice Kitchen · pickup 7:00 PM", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
             Spacer(6.dp)
-            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))) { Box(Modifier.fillMaxWidth(prog.value).fillMaxHeight().clip(CircleShape).background(Color.White)) }
+            Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).progressFill(Color.White) { prog.value })
         }
         Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
     }
@@ -181,7 +180,7 @@ fun SlotScreen(id: String) {
         TopBar("Pickup time", k.name, onBack = { nav.back() })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().riseIn(0).clip(R16).background(c.surface).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Photo(k.cover, Modifier.size(48.dp), R12); Spacer(Modifier.width(12.dp))
+                Photo(thumb(k.cover), Modifier.size(48.dp), R12); Spacer(Modifier.width(12.dp))
                 Column { Text(k.name, style = MaterialTheme.typography.titleMedium, color = c.text); Text("21, TTK Road, ${k.area} · ${k.distanceKm} km", style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
             }
             Spacer(16.dp)
@@ -197,7 +196,7 @@ fun SlotScreen(id: String) {
             Spacer(14.dp)
             Row { Icon(Icons.Outlined.Info, null, tint = c.textSecondary, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(8.dp)); Text("Food takes 20–25 min to prepare. Earliest pickup 6:30 PM.", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) }
             Spacer(14.dp)
-            Row(Modifier.fillMaxWidth().tilt3D(5f).clip(R16).background(c.brandSoft).clickable { sel = "7:00 PM" }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(R16).background(c.brandSoft).clickable { sel = "7:00 PM" }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 val spin = rememberInfiniteTransition(label = "ai").animateFloat(0f, 360f, infiniteRepeatable(tween(4000, easing = LinearEasing)), label = "s")
                 Icon(Icons.Rounded.AutoAwesome, null, tint = c.brand, modifier = Modifier.graphicsLayer { rotationY = spin.value })
                 Spacer(Modifier.width(10.dp))
@@ -260,7 +259,7 @@ fun TicketScreen() {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             // Ticket swings in on Y like a card being handed over.
             Column(Modifier.fillMaxWidth().graphicsLayer { cameraDistance = 14f * density; rotationY = flip.value; alpha = 1f - (kotlin.math.abs(flip.value) / 100f) * 0.8f }
-                .tilt3D(6f).shadow(30.dp, R24, spotColor = Amethyst.A400).clip(R24).background(Color.White)) {
+                .shadow(30.dp, R24, spotColor = Amethyst.A400).clip(R24).background(Color.White)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     val dot = rememberInfiniteTransition(label = "dot").animateFloat(0.3f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "d")
                     Row(Modifier.clip(CircleShape).background(if (ready) Color(0xFFE3F6EA) else Color(0xFFE3F6EA)).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -359,7 +358,7 @@ fun ReadyScreen() {
             FCard(Modifier.fillMaxWidth().riseIn(2), padding = PaddingValues(0.dp)) {
                 Column {
                     val p = rememberInfiniteTransition(label = "walk").animateFloat(0.3f, 0.85f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "w")
-                    TrackingMap(Modifier.fillMaxWidth().height(150.dp), p.value, 1f)
+                    TrackingMap(Modifier.fillMaxWidth().height(150.dp), { p.value }, { 1f })
                     Column(Modifier.padding(16.dp)) {
                         Row { Text("Kongu Spice Kitchen", style = MaterialTheme.typography.titleSmall, color = c.text, modifier = Modifier.weight(1f)); Text("1.8 km · 7 min", style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
                         Spacer(12.dp)

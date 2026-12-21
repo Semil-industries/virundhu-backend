@@ -4,7 +4,6 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,10 +18,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -58,11 +55,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -72,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.semil.flaver.LocalApp
+import com.semil.flaver.R
 import com.semil.flaver.data.Dish
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.theme.Flaver
@@ -82,7 +82,7 @@ val R20 = RoundedCornerShape(20.dp)
 val R24 = RoundedCornerShape(24.dp)
 
 fun Modifier.noRippleClick(onClick: () -> Unit) = this.clickable(
-    interactionSource = MutableInteractionSource(), indication = null, onClick = onClick,
+    interactionSource = null, indication = null, onClick = onClick,
 )
 
 @Composable
@@ -239,9 +239,8 @@ fun AddStepper(dish: Dish, modifier: Modifier = Modifier, compact: Boolean = fal
     val c = Flaver.colors
     val q = app.qty(dish)
     val w by animateDpAsState(if (q == 0) (if (compact) 72.dp else 84.dp) else (if (compact) 84.dp else 96.dp), spring(dampingRatio = 0.55f, stiffness = 500f), label = "w")
-    val bounce by animateFloatAsState(if (q == 0) 1f else 1f, label = "b")
     Box(
-        modifier.graphicsLayer { scaleX = bounce; scaleY = bounce }
+        modifier
             .width(w).height(if (compact) 32.dp else 36.dp)
             .shadow(6.dp, R12, spotColor = Color(0x33000000))
             .clip(R12).background(if (q == 0) c.surface else c.brand)
@@ -310,17 +309,38 @@ fun BottomBarContainer(modifier: Modifier = Modifier, content: @Composable () ->
     ) { content() }
 }
 
+/** [active] is read while drawing, so an animated value doesn't recompose anything. */
 @Composable
-fun ProgressSegments(total: Int, done: Int, active: Float, modifier: Modifier = Modifier) {
+fun ProgressSegments(total: Int, done: Int, active: () -> Float, modifier: Modifier = Modifier) {
     val c = Flaver.colors
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(total) { i ->
-            BoxWithConstraints(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c.border)) {
-                val f = when { i < done -> 1f; i == done -> active; else -> 0f }
-                Box(Modifier.width(maxWidth * f).height(4.dp).clip(CircleShape).background(c.success))
-            }
+            Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(c.border)
+                .progressFill(c.success) { when { i < done -> 1f; i == done -> active(); else -> 0f } })
         }
     }
+}
+
+/** Fills the left [fraction] of the element with a rounded bar, in the draw phase only. */
+fun Modifier.progressFill(color: Color, fraction: () -> Float) = drawBehind {
+    drawRoundRect(color, size = Size(size.width * fraction(), size.height), cornerRadius = CornerRadius(size.height / 2))
+}
+
+/** Small copy of a photo, for avatars and list thumbnails up to about 90 dp. */
+@DrawableRes
+fun thumb(@DrawableRes res: Int): Int = when (res) {
+    R.drawable.food_biryani -> R.drawable.food_biryani_thumb
+    R.drawable.food_chettinad_chicken -> R.drawable.food_chettinad_chicken_thumb
+    R.drawable.food_dosa -> R.drawable.food_dosa_thumb
+    R.drawable.food_idli -> R.drawable.food_idli_thumb
+    R.drawable.food_kothu_parotta -> R.drawable.food_kothu_parotta_thumb
+    R.drawable.food_lemon_rice -> R.drawable.food_lemon_rice_thumb
+    R.drawable.food_meals -> R.drawable.food_meals_thumb
+    R.drawable.food_payasam -> R.drawable.food_payasam_thumb
+    R.drawable.food_rose_milk -> R.drawable.food_rose_milk_thumb
+    R.drawable.person_home_cook -> R.drawable.person_home_cook_thumb
+    R.drawable.place_restaurant -> R.drawable.place_restaurant_thumb
+    else -> res
 }
 
 @Composable

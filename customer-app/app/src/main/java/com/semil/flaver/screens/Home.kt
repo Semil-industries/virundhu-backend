@@ -45,6 +45,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +63,6 @@ import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
@@ -99,8 +101,9 @@ fun HomeScreen() {
         val c = Flaver.colors
         Box(Modifier.fillMaxSize().background(c.bg)) {
             // Soft brand wash behind the header that fades as the page scrolls.
-            val wash = if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / 400f).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(260.dp).graphicsLayer { alpha = wash }.background(Brush.verticalGradient(listOf(c.headerTint, c.bg))))
+            Box(Modifier.fillMaxWidth().height(260.dp).graphicsLayer {
+                alpha = if (list.firstVisibleItemIndex > 0) 0f else 1f - (list.firstVisibleItemScrollOffset / 400f).coerceIn(0f, 1f)
+            }.background(Brush.verticalGradient(listOf(c.headerTint, c.bg))))
             LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), state = list, contentPadding = PaddingValues(bottom = 120.dp)) {
                 item(key = "header") { HomeHeader() }
                 item(key = "search") { SearchBar(Modifier.padding(horizontal = 16.dp)) { nav.tab(Routes.Explore) } }
@@ -126,6 +129,10 @@ fun HomeScreen() {
 
 private val feedIn = tween<Float>(320)
 
+private val homeCooks = Sample.kitchens.filter { it.type == KitchenType.HomeFood }
+private val restaurants = Sample.kitchens.filter { it.type == KitchenType.Restaurant }
+private val cloud = Sample.kitchens.filter { it.type == KitchenType.CloudKitchen }
+
 private fun LazyListScope.foodFeed(nav: com.semil.flaver.nav.Nav) {
     item(key = "f-mood") {
         Column(Modifier.animateItem(fadeInSpec = feedIn)) {
@@ -137,7 +144,7 @@ private fun LazyListScope.foodFeed(nav: com.semil.flaver.nav.Nav) {
         Column(Modifier.animateItem(fadeInSpec = feedIn)) {
             Spacer(28.dp); SectionHeader("From home kitchens", "Cooked fresh today in small batches", action = "See all") { nav.tab(Routes.Explore) }; Spacer(14.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                itemsIndexed(Sample.kitchens.filter { it.type == KitchenType.HomeFood }) { i, k -> HomeKitchenCard(k, Modifier.riseIn(i)) { nav.go(Routes.restaurant(k.id)) } }
+                itemsIndexed(homeCooks) { i, k -> HomeKitchenCard(k, Modifier.riseIn(i)) { nav.go(Routes.restaurant(k.id)) } }
             }
         }
     }
@@ -150,13 +157,12 @@ private fun LazyListScope.foodFeed(nav: com.semil.flaver.nav.Nav) {
             Spacer(6.dp)
         }
     }
-    itemsIndexed(Sample.kitchens.filter { it.type == KitchenType.Restaurant }, key = { _, k -> "f-${k.id}" }) { i, k ->
+    itemsIndexed(restaurants, key = { _, k -> "f-${k.id}" }) { i, k ->
         KitchenCard(k, Modifier.animateItem(fadeInSpec = feedIn).padding(horizontal = 16.dp, vertical = 10.dp).riseIn(i)) { nav.go(Routes.restaurant(k.id)) }
     }
 }
 
 private fun LazyListScope.cloudFeed(nav: com.semil.flaver.nav.Nav) {
-    val cloud = Sample.kitchens.filter { it.type == KitchenType.CloudKitchen }
     item(key = "c-intro") {
         val c = Flaver.colors
         Row(Modifier.animateItem(fadeInSpec = feedIn).padding(16.dp).fillMaxWidth().clip(R20).background(c.brandSoft).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -178,8 +184,8 @@ private fun LazyListScope.cloudFeed(nav: com.semil.flaver.nav.Nav) {
             Spacer(14.dp)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 itemsIndexed(cloud) { i, k ->
-                    Column(Modifier.width(84.dp).riseIn(i).tilt3D(10f, 0.92f).noRippleClick { nav.go(Routes.restaurant(k.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(76.dp).shadow(8.dp, CircleShape, spotColor = c.brand).clip(CircleShape).border(2.dp, c.brand, CircleShape).padding(3.dp)) { Photo(k.cover, Modifier.fillMaxSize(), CircleShape) }
+                    Column(Modifier.width(84.dp).riseIn(i).pressScale(0.97f).noRippleClick { nav.go(Routes.restaurant(k.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(76.dp).shadow(8.dp, CircleShape, spotColor = c.brand).clip(CircleShape).border(2.dp, c.brand, CircleShape).padding(3.dp)) { Photo(thumb(k.cover), Modifier.fillMaxSize(), CircleShape) }
                         Spacer(8.dp)
                         Text(k.name, style = MaterialTheme.typography.labelMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -288,39 +294,50 @@ val Modes = listOf(
 @Composable
 fun ModeTabs(selected: Int, pinned: Boolean, onPick: (Int) -> Unit) {
     val c = Flaver.colors
-    val fold by animateFloatAsState(if (pinned) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "fold")
+    val fold = animateFloatAsState(if (pinned) 1f else 0f, spring(dampingRatio = 0.85f, stiffness = 380f), label = "fold")
+    val showIcons by remember { derivedStateOf { fold.value > 0.5f } }
     val accent by animateColorAsState(Modes[selected].tint.accent, tween(300), label = "accent")
-    Column(Modifier.fillMaxWidth().shadow((fold * 8).dp, RoundedCornerShape(0.dp), clip = false, spotColor = Color(0x33000000)).background(c.bg)) {
+    Column(Modifier.fillMaxWidth().graphicsLayer { shadowElevation = 8.dp.toPx() * fold.value.coerceAtLeast(0f); spotShadowColor = Color(0x33000000) }.background(c.bg)) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             val w = maxWidth / 3
-            val x by animateDpAsState(w * selected, spring(dampingRatio = 0.72f, stiffness = 420f), label = "x")
+            val x = animateDpAsState(w * selected, spring(dampingRatio = 0.72f, stiffness = 420f), label = "x")
             Row(Modifier.fillMaxWidth()) {
                 Modes.forEachIndexed { i, m ->
                     val on = i == selected
-                    val lift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
-                    Column(Modifier.weight(1f).pressScale(0.94f).noRippleClick { onPick(i) }.padding(top = (10 * (1 - fold) + 8 * fold).dp, bottom = 10.dp),
+                    val lift = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
+                    Column(Modifier.weight(1f).pressScale(0.94f).noRippleClick { onPick(i) }.padding(top = 9.dp, bottom = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally) {
-                        val tile = (54 * (1 - fold)).dp
-                        if (tile > 1.dp) {
-                            Box(Modifier.size(tile).graphicsLayer { alpha = 1f - fold; translationY = -lift * 3f * density; cameraDistance = 10f * density; rotationY = (1 - lift) * 0f }
-                                .shadow((lift * 8).dp, R16, spotColor = m.tint.accent).clip(R16)
+                        Column(Modifier.collapse { fold.value }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(54.dp).graphicsLayer {
+                                    translationY = -lift.value * 3f * density
+                                    shadowElevation = 8.dp.toPx() * lift.value.coerceAtLeast(0f); shape = R16; spotShadowColor = m.tint.accent
+                                }.clip(R16)
                                 .background(if (on) Brush.linearGradient(listOf(m.tint.accent, m.tint.deep)) else Brush.linearGradient(listOf(m.tint.soft, m.tint.soft))),
                                 contentAlignment = Alignment.Center) {
                                 Icon(m.icon, null, tint = if (on) Color.White else m.tint.accent, modifier = Modifier.size(26.dp))
                             }
-                            Spacer((6 * (1 - fold)).dp)
+                            Spacer(6.dp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (fold > 0.5f) { Icon(m.icon, null, tint = if (on) m.tint.accent else c.textSecondary, modifier = Modifier.size(16.dp).graphicsLayer { alpha = (fold - 0.5f) * 2f }); Spacer(Modifier.width(5.dp)) }
+                            if (showIcons) { Icon(m.icon, null, tint = if (on) m.tint.accent else c.textSecondary, modifier = Modifier.size(16.dp).graphicsLayer { alpha = ((fold.value - 0.5f) * 2f).coerceIn(0f, 1f) }); Spacer(Modifier.width(5.dp)) }
                             Text(m.label, style = MaterialTheme.typography.labelLarge, fontSize = 14.sp,
                                 color = if (on) m.tint.accent else c.textSecondary, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
                         }
                     }
                 }
             }
-            Box(Modifier.align(Alignment.BottomStart).offset(x = x + w * 0.2f).width(w * 0.6f).height(3.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(accent))
+            Box(Modifier.align(Alignment.BottomStart).offset { IntOffset((x.value + w * 0.2f).roundToPx(), 0) }.width(w * 0.6f).height(3.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(accent))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+    }
+}
+
+/** Shrinks and fades its content to nothing as [progress] goes to 1, without recomposing. */
+private fun Modifier.collapse(progress: () -> Float) = layout { measurable, constraints ->
+    val p = measurable.measure(constraints)
+    val k = (1f - progress()).coerceIn(0f, 1f)
+    layout(p.width, (p.height * k).roundToInt()) {
+        p.placeWithLayer(0, 0) { alpha = k; scaleX = k; scaleY = k; transformOrigin = TransformOrigin(0.5f, 0f) }
     }
 }
 
@@ -340,8 +357,8 @@ private fun OfferCarousel() {
     LaunchedEffect(pager) { while (true) { delay(4200); pager.animateScrollToPage((pager.currentPage + 1) % offers.size) } }
     HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 12.dp) { page ->
         val o = offers[page]
-        val off = (pager.currentPage - page) + pager.currentPageOffsetFraction
         ScrimPhoto(o.photo, Modifier.fillMaxWidth().height(180.dp).graphicsLayer {
+            val off = (pager.currentPage - page) + pager.currentPageOffsetFraction
             cameraDistance = 12f * density
             rotationY = off.coerceIn(-1f, 1f) * 22f
             val s = 1f - 0.08f * abs(off).coerceIn(0f, 1f); scaleX = s; scaleY = s
@@ -374,8 +391,8 @@ private fun MoodRow() {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(Sample.moods) { i, m ->
             val mt = moodTint(m.id)
-            Column(Modifier.riseIn(i).tilt3D(10f, 0.92f).noRippleClick { nav.go(Routes.mood(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(80.dp).shadow(10.dp, CircleShape, spotColor = mt.accent).clip(CircleShape).background(mt.soft).border(2.5.dp, mt.accent, CircleShape).padding(4.dp)) { Photo(m.photo, Modifier.fillMaxSize(), CircleShape) }
+            Column(Modifier.riseIn(i).pressScale(0.97f).noRippleClick { nav.go(Routes.mood(m.id)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(80.dp).shadow(10.dp, CircleShape, spotColor = mt.accent).clip(CircleShape).background(mt.soft).border(2.5.dp, mt.accent, CircleShape).padding(4.dp)) { Photo(thumb(m.photo), Modifier.fillMaxSize(), CircleShape) }
                 Spacer(8.dp)
                 Text(m.label, style = MaterialTheme.typography.labelMedium, color = mt.accent, fontWeight = FontWeight.Bold)
             }
@@ -400,10 +417,10 @@ private fun ExploreGrid() {
         tiles.chunked(3).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEachIndexed { i, t ->
-                    Box(Modifier.weight(1f).height(118.dp).riseIn(r * 3 + i).tilt3D(9f).shadow(8.dp, R16, spotColor = t.b).clip(R16)
+                    Box(Modifier.weight(1f).height(118.dp).riseIn(r * 3 + i).pressScale(0.97f).shadow(8.dp, R16, spotColor = t.b).clip(R16)
                         .background(Brush.verticalGradient(listOf(t.a, t.b)))
                         .clickable { if (t.go == Routes.Takeaway) nav.tab(t.go) else if (t.go == Routes.Explore) nav.tab(t.go) else nav.go(t.go) }) {
-                        Photo(t.photo, Modifier.size(78.dp).align(Alignment.BottomEnd).offset(x = 14.dp, y = 14.dp).graphicsLayer { rotationZ = -8f }, CircleShape)
+                        Photo(thumb(t.photo), Modifier.size(78.dp).align(Alignment.BottomEnd).offset(x = 14.dp, y = 14.dp).graphicsLayer { rotationZ = -8f }, CircleShape)
                         Column(Modifier.padding(10.dp)) {
                             Text(t.title, color = Color.White, style = MaterialTheme.typography.titleSmall, lineHeight = 17.sp)
                             Text(t.sub, color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall, fontSize = 10.sp)
@@ -418,7 +435,7 @@ private fun ExploreGrid() {
 @Composable
 fun TakeawayMini(k: Kitchen, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Flaver.colors
-    Column(modifier.width(220.dp).tilt3D().clip(R16).clickable(onClick = onClick)) {
+    Column(modifier.width(220.dp).pressScale(0.97f).clip(R16).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().height(130.dp)) {
             Photo(k.cover, Modifier.fillMaxSize())
             Pill("Ready in ${k.readyInMin} min", Modifier.align(Alignment.BottomStart).padding(8.dp), icon = Icons.Rounded.Schedule)
@@ -432,11 +449,11 @@ fun TakeawayMini(k: Kitchen, modifier: Modifier = Modifier, onClick: () -> Unit)
 @Composable
 fun HomeKitchenCard(k: Kitchen, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Flaver.colors
-    Column(modifier.width(170.dp).tilt3D().clip(R16).clickable(onClick = onClick)) {
+    Column(modifier.width(170.dp).pressScale(0.97f).clip(R16).clickable(onClick = onClick)) {
         Photo(k.cover, Modifier.fillMaxWidth().height(120.dp))
         Spacer(8.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Photo(R.drawable.person_home_cook, Modifier.size(20.dp), CircleShape)
+            Photo(R.drawable.person_home_cook_thumb, Modifier.size(20.dp), CircleShape)
             Spacer(Modifier.width(6.dp))
             Text(k.cook ?: "", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
         }
@@ -453,7 +470,7 @@ fun HomeKitchenCard(k: Kitchen, modifier: Modifier = Modifier, onClick: () -> Un
 fun KitchenCard(k: Kitchen, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Flaver.colors
     var fav by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().tilt3D(5f, 0.98f).clip(R20).clickable(onClick = onClick)) {
+    Column(modifier.fillMaxWidth().pressScale(0.98f).clip(R20).clickable(onClick = onClick)) {
         ScrimPhoto(k.cover, Modifier.fillMaxWidth().height(190.dp)) {
             Text(k.offer, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp, modifier = Modifier.align(Alignment.BottomStart).padding(14.dp))
             Box(Modifier.align(Alignment.TopEnd).padding(10.dp).pressScale(0.8f).size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f)).clickable { fav = !fav }, contentAlignment = Alignment.Center) {
