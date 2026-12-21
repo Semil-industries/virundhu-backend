@@ -29,11 +29,6 @@ class AppState {
     var couponApplied by mutableStateOf(true)
     var paymentMethod by mutableStateOf("Google Pay")
 
-    /** true while the latest navigation was a back/pop — drives 3D transition direction. */
-    var isPop by mutableStateOf(false)
-    /** +1 when switching to a tab on the right, -1 to the left: drives the cube turn. */
-    var tabDir by mutableStateOf(1f)
-
     val cartCount by derivedStateOf { cart.values.sum() }
     val itemTotal by derivedStateOf { cart.entries.sumOf { (id, q) -> Sample.dish(id).price * q } }
     val cartKitchen by derivedStateOf { cart.keys.firstOrNull()?.let { Sample.kitchen(Sample.dish(it).kitchenId) } }

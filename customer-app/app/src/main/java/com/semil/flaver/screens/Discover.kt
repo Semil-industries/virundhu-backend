@@ -84,7 +84,6 @@ import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
@@ -153,7 +152,7 @@ fun AskAiScreen() {
 
 @Composable
 private fun UserBubble(text: String) {
-    Box(Modifier.fillMaxWidth().riseIn(0), contentAlignment = Alignment.CenterEnd) {
+    Box(Modifier.fillMaxWidth().riseIn(0, always = true), contentAlignment = Alignment.CenterEnd) {
         Text(text, color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 280.dp)
             .clip(RoundedCornerShape(18.dp, 18.dp, 4.dp, 18.dp)).background(Amethyst.A600).padding(horizontal = 14.dp, vertical = 10.dp))
     }
@@ -162,14 +161,14 @@ private fun UserBubble(text: String) {
 @Composable
 private fun AiCard(m: Msg) {
     val app = LocalApp.current
-    Column(Modifier.fillMaxWidth().riseIn(0).clip(R20).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.12f), R20).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().riseIn(0, always = true).clip(R20).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Color.White.copy(alpha = 0.12f), R20).padding(14.dp)) {
         Text(m.text, color = Color.White, style = MaterialTheme.typography.bodyLarge)
         Spacer(10.dp)
         Row(Modifier.hScroll(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Spicy", "Under ₹300", "Takeaway", "≤ 20 min").forEach { Pill(it, bg = Color.White.copy(alpha = 0.1f), fg = Color.White.copy(alpha = 0.85f)) } }
         m.dishes.forEachIndexed { i, d ->
             Spacer(12.dp)
-            Row(Modifier.fillMaxWidth().riseIn(i + 1).tilt3D(5f).clip(R16).background(Color.White.copy(alpha = 0.06f)).clickable { app.openDish = d }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Photo(d.photo, Modifier.size(56.dp), R12)
+            Row(Modifier.fillMaxWidth().riseIn(i + 1, always = true).pressScale(0.98f).clip(R16).background(Color.White.copy(alpha = 0.06f)).clickable { app.openDish = d }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Photo(thumb(d.photo), Modifier.size(56.dp), R12)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(d.name, color = Color.White, style = MaterialTheme.typography.titleSmall)
@@ -203,6 +202,9 @@ fun ExploreScreen() {
     var cuisine by remember { mutableIntStateOf(0) }
     var type by remember { mutableStateOf<KitchenType?>(null) }
     var query by remember { mutableStateOf("") }
+    val ks = remember(type, query) {
+        Sample.kitchens.filter { type == null || it.type == type }.filter { query.isBlank() || it.name.contains(query, true) || it.cuisines.contains(query, true) }
+    }
     LazyColumn(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to (if (c.isDark) c.headerTint else Color(0xFFE6F4EE)), 0.2f to c.bg)), contentPadding = PaddingValues(bottom = 120.dp)) {
         item {
             Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -228,18 +230,17 @@ fun ExploreScreen() {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf(Triple(KitchenType.Restaurant, R.drawable.place_restaurant, Color(0xFF4B1E7A)), Triple(KitchenType.CloudKitchen, R.drawable.food_biryani, Color(0xFF1F5E57)), Triple(KitchenType.HomeFood, R.drawable.person_home_cook, Color(0xFF8A3A1C))).forEachIndexed { i, (t, p, col) ->
                     val sel = type == t
-                    ScrimPhoto(p, Modifier.weight(1f).height(96.dp).riseIn(i).tilt3D(10f).border(if (sel) 2.5.dp else 0.dp, if (sel) c.brand else Color.Transparent, R16).clickable { type = if (sel) null else t }, shape = R16) {
+                    ScrimPhoto(p, Modifier.weight(1f).height(96.dp).riseIn(i).pressScale(0.97f).border(if (sel) 2.5.dp else 0.dp, if (sel) c.brand else Color.Transparent, R16).clickable { type = if (sel) null else t }, shape = R16) {
                         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, col.copy(alpha = 0.85f)))))
                         Text(t.label, color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp))
                     }
                 }
             }
         }
-        val ks = Sample.kitchens.filter { type == null || it.type == type }.filter { query.isBlank() || it.name.contains(query, true) || it.cuisines.contains(query, true) }
         item { Spacer(8.dp) }
         itemsIndexed(ks, key = { _, k -> k.id }) { i, k ->
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().animateItem().riseIn(i).tilt3D(4f).clip(R16).background(c.surface).clickable { nav.go(Routes.restaurant(k.id)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Photo(k.cover, Modifier.size(76.dp), R12)
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().animateItem().riseIn(i).pressScale(0.97f).clip(R16).background(c.surface).clickable { nav.go(Routes.restaurant(k.id)) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Photo(thumb(k.cover), Modifier.size(76.dp), R12)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(k.name, style = MaterialTheme.typography.titleMedium, color = c.text)
@@ -254,7 +255,7 @@ fun ExploreScreen() {
             Spacer(22.dp); SectionHeader("Eat well on a budget"); Spacer(12.dp)
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 listOf(Triple("Under ₹99", "240 dishes", R.drawable.food_idli), Triple("Under ₹150", "610 dishes", R.drawable.food_kothu_parotta)).forEachIndexed { i, (t, s, p) ->
-                    ScrimPhoto(p, Modifier.weight(1f).height(110.dp).riseIn(i).tilt3D(8f).clickable { nav.go(Routes.mood("comfort")) }) {
+                    ScrimPhoto(p, Modifier.weight(1f).height(110.dp).riseIn(i).pressScale(0.97f).clickable { nav.go(Routes.mood("comfort")) }) {
                         Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
                             Text(t, color = Color.White, style = MaterialTheme.typography.titleLarge)
                             Text(s, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall)
@@ -269,8 +270,8 @@ fun ExploreScreen() {
                 Sample.cuisines.chunked(4).forEachIndexed { r, row ->
                     Row {
                         row.forEachIndexed { i, cu ->
-                            Column(Modifier.weight(1f).riseIn(r * 4 + i).tilt3D(12f, 0.9f).noRippleClick { nav.go(Routes.mood("spicy")) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                                Photo(cu.photo, Modifier.size(64.dp).shadow(8.dp, CircleShape), CircleShape)
+                            Column(Modifier.weight(1f).riseIn(r * 4 + i).pressScale(0.97f).noRippleClick { nav.go(Routes.mood("spicy")) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                                Photo(thumb(cu.photo), Modifier.size(64.dp).shadow(8.dp, CircleShape), CircleShape)
                                 Spacer(6.dp)
                                 Text(cu.label, style = MaterialTheme.typography.labelMedium, color = c.text)
                             }
@@ -293,17 +294,20 @@ fun MoodScreen(id: String) {
     val mood = Sample.mood(id)
     val grid = rememberLazyGridState()
     var filter by remember { mutableIntStateOf(1) }
-    val dishes = Sample.dishes.filter { if (id == "spicy") it.spicy else it.mood.equals(mood.label, true) }.ifEmpty { Sample.dishes }
-    val all = dishes + Sample.dishes.filter { it !in dishes }.take(2)
-    val scroll = if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else 1000f
+    val all = remember(id) {
+        val dishes = Sample.dishes.filter { if (id == "spicy") it.spicy else it.mood.equals(mood.label, true) }.ifEmpty { Sample.dishes }
+        dishes + Sample.dishes.filter { it !in dishes }.take(2)
+    }
+    // Read only while drawing, so scrolling doesn't recompose the screen.
+    val scroll = { if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else 1000f }
     // Each mood re-colours the whole screen: spicy = soft red, comfort = sky blue, fresh = green, sweet = rose.
     com.semil.flaver.ui.theme.Tinted(com.semil.flaver.ui.theme.moodTint(id)) {
     val c = Flaver.colors
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.6f to c.headerTint, 1f to c.bg))) {
         LazyVerticalGrid(GridCells.Fixed(2), state = grid, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(span = { GridItemSpan(2) }) {
-                Box(Modifier.bleed(16.dp).fillMaxWidth().height(270.dp).graphicsLayer { translationY = scroll * 0.4f }) {
-                    ScrimPhoto(mood.photo, Modifier.fillMaxSize().graphicsLayer { scaleX = 1f + scroll / 2500f; scaleY = scaleX }, shape = RoundedCornerShape(0.dp, 0.dp, 24.dp, 24.dp), strength = 0.9f) {
+                Box(Modifier.bleed(16.dp).fillMaxWidth().height(270.dp).graphicsLayer { translationY = scroll() * 0.4f }) {
+                    ScrimPhoto(mood.photo, Modifier.fillMaxSize().graphicsLayer { scaleX = 1f + scroll() / 2500f; scaleY = scaleX }, shape = RoundedCornerShape(0.dp, 0.dp, 24.dp, 24.dp), strength = 0.9f) {
                         Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
                             Pill("MOOD", bg = c.brand, fg = Color.White)
                             Spacer(8.dp)
@@ -330,7 +334,7 @@ fun MoodScreen(id: String) {
 @Composable
 fun DishTile(d: Dish, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Flaver.colors
-    Column(modifier.tilt3D(9f).clip(R16).clickable(onClick = onClick)) {
+    Column(modifier.pressScale(0.97f).clip(R16).clickable(onClick = onClick)) {
         Box {
             Photo(d.photo, Modifier.fillMaxWidth().aspectRatio(1f))
             AddStepper(d, Modifier.align(Alignment.BottomEnd).padding(8.dp), compact = true)
@@ -360,7 +364,7 @@ fun DishRow(d: Dish, modifier: Modifier = Modifier, onClick: () -> Unit) {
                 Text(d.description, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.width(124.dp).height(138.dp)) {
-                Photo(d.photo, Modifier.size(124.dp).tilt3D(8f))
+                Photo(d.photo, Modifier.size(124.dp))
                 AddStepper(d, Modifier.align(Alignment.BottomCenter))
             }
         }
@@ -377,7 +381,7 @@ fun CartBar(modifier: Modifier = Modifier) {
     val nav = LocalNav.current
     val c = Flaver.colors
     AnimatedVisibility(app.cartCount > 0, modifier, enter = slideInVertically(spring(dampingRatio = 0.6f, stiffness = 300f)) { it * 2 } + fadeIn(), exit = slideOutVertically { it * 2 } + fadeOut()) {
-        Row(Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth().tilt3D(4f).shadow(18.dp, R16, spotColor = c.brand).clip(R16)
+        Row(Modifier.navigationBarsPadding().padding(16.dp).fillMaxWidth().pressScale(0.98f).shadow(18.dp, R16, spotColor = c.brand).clip(R16)
             .background(Brush.horizontalGradient(listOf(androidx.compose.ui.graphics.lerp(c.brand, Color.Black, 0.28f), c.brand))).clickable { nav.go(Routes.Cart) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 AnimatedContent(app.cartCount, transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut()) }, label = "cc") { n ->
@@ -402,15 +406,19 @@ fun RestaurantScreen(id: String) {
     val list = rememberLazyListState()
     var veg by remember { mutableStateOf(false) }
     var delivery by remember { mutableStateOf(true) }
-    val base = Sample.dishesOf(id)
-    val dishes = (if (base.size < 5) base + Sample.dishes.filter { d -> d !in base }.take(5 - base.size) else base).filter { !veg || it.veg }
-    val scroll = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 2000f
+    val dishes = remember(id, veg) {
+        val base = Sample.dishesOf(id)
+        (if (base.size < 5) base + Sample.dishes.filter { d -> d !in base }.take(5 - base.size) else base).filter { !veg || it.veg }
+    }
+    // Both are read only while drawing, so scrolling doesn't recompose the screen.
+    val scroll = { if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else 2000f }
+    val bar = { ((scroll() - 380f) / 260f).coerceIn(0f, 1f) }
     val density = LocalDensity.current.density
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = 150.dp)) {
             item {
                 Box {
-                    Photo(k.cover, Modifier.fillMaxWidth().height(280.dp).graphicsLayer { translationY = scroll * 0.5f; val s = 1f + scroll / 3000f; scaleX = s; scaleY = s; alpha = 1f - (scroll / 900f).coerceIn(0f, 0.6f) },
+                    Photo(k.cover, Modifier.fillMaxWidth().height(280.dp).graphicsLayer { val y = scroll(); translationY = y * 0.5f; val s = 1f + y / 3000f; scaleX = s; scaleY = s; alpha = 1f - (y / 900f).coerceIn(0f, 0.6f) },
                         shape = RoundedCornerShape(0.dp))
                     Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 0.4f to Color.Transparent)))
                 }
@@ -443,7 +451,7 @@ fun RestaurantScreen(id: String) {
                     Spacer(14.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         listOf("Flat ₹125 off" to "Above ₹349 · FLAVER125", "Free delivery" to "On your first 3 orders").forEach { (t, s) ->
-                            Row(Modifier.weight(1f).tilt3D(6f).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 IconTile(Icons.Outlined.LocalOffer, size = 32.dp)
                                 Spacer(Modifier.width(8.dp))
                                 Column { Text(t, style = MaterialTheme.typography.labelMedium, color = c.text); Text(s, style = MaterialTheme.typography.bodySmall, fontSize = 10.sp, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -465,11 +473,10 @@ fun RestaurantScreen(id: String) {
             itemsIndexed(dishes, key = { _, d -> d.id }) { i, d -> DishRow(d, Modifier.padding(horizontal = 16.dp).offset(y = (-56).dp).animateItem().riseIn(i)) { app.openDish = d } }
         }
         // Collapsing top bar: fades in solid white with the kitchen name once the hero scrolls away.
-        val bar = ((scroll - 380f) / 260f).coerceIn(0f, 1f)
-        Box(Modifier.fillMaxWidth().graphicsLayer { alpha = bar }.shadow((bar * 6).dp, RoundedCornerShape(0.dp)).background(c.bg).statusBarsPadding().height(66.dp))
+        Box(Modifier.fillMaxWidth().graphicsLayer { val b = bar(); alpha = b; shadowElevation = 6.dp.toPx() * b }.background(c.bg).statusBarsPadding().height(66.dp))
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack) { nav.back() }
-            Column(Modifier.weight(1f).graphicsLayer { alpha = bar; translationY = (1f - bar) * 14f * density }) {
+            Column(Modifier.weight(1f).graphicsLayer { val b = bar(); alpha = b; translationY = (1f - b) * 14f * density }) {
                 Text(k.name, style = MaterialTheme.typography.titleMedium, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(k.eta, style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
             }
@@ -517,7 +524,7 @@ fun FoodDetailSheet() {
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.surface)) {
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                        Photo(d.photo, Modifier.fillMaxWidth().height(230.dp).tilt3D(6f), R20)
+                        Photo(d.photo, Modifier.fillMaxWidth().height(230.dp), R20)
                         Spacer(14.dp)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             VegMark(d.veg); Spacer(Modifier.width(6.dp))

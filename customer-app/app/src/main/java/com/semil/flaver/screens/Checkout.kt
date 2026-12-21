@@ -78,7 +78,6 @@ import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
 import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,7 +123,7 @@ fun CartScreen() {
             Spacer(10.dp)
             LazyRow(Modifier.bleed(16.dp), contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 itemsIndexed(listOf("d9", "d6", "d5", "d8").map(Sample::dish)) { i, d ->
-                    Column(Modifier.width(132.dp).riseIn(i).tilt3D(8f).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(8.dp)) {
+                    Column(Modifier.width(132.dp).riseIn(i).clip(R16).background(c.surface).border(1.dp, c.border, R16).padding(8.dp)) {
                         Photo(d.photo, Modifier.fillMaxWidth().height(96.dp), R12)
                         Spacer(6.dp)
                         Text(d.name, style = MaterialTheme.typography.titleSmall, color = c.text, maxLines = 1)
@@ -257,6 +256,7 @@ fun PaymentScreen() {
         PayOpt("Cards", "VISA", "HDFC Bank Credit •• 4417", "Saved card"),
         PayOpt("More options", "NB", "Netbanking", "All major banks"), PayOpt("More options", "COD", "Pay on delivery", "Cash or UPI to the rider"),
     )
+    val groups = remember { opts.groupBy { it.group }.entries.toList() }
     var sel by remember { mutableStateOf(opts.indexOfFirst { it.name == app.paymentMethod }.coerceAtLeast(0)) }
     var paying by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -265,7 +265,7 @@ fun PaymentScreen() {
         Column(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to c.headerTint, 0.25f to c.bg))) {
             TopBar("Payment options", "$count items · Total ₹${app.toPay}", onBack = { nav.back() })
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                opts.groupBy { it.group }.entries.forEachIndexed { gi, (g, list) ->
+                groups.forEachIndexed { gi, (g, list) ->
                     FCard(Modifier.fillMaxWidth().riseIn(gi), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
                         Column {
                             Overline(g)
@@ -361,10 +361,10 @@ fun PlacedScreen() {
         Spacer(8.dp)
         Text("Kongu Spice Kitchen has accepted your order and started cooking.", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.riseIn(2))
         Spacer(24.dp)
-        FCard(Modifier.fillMaxWidth().riseIn(3).tilt3D(5f)) {
+        FCard(Modifier.fillMaxWidth().riseIn(3)) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Photo(R.drawable.food_biryani, Modifier.size(52.dp), R12); Spacer(Modifier.width(12.dp))
+                    Photo(R.drawable.food_biryani_thumb, Modifier.size(52.dp), R12); Spacer(Modifier.width(12.dp))
                     Column { Text("Arriving by 7:42 PM", style = MaterialTheme.typography.titleMedium, color = c.text); Text("Order #VRD-24910 · $items items", style = MaterialTheme.typography.bodySmall, color = c.textSecondary) }
                 }
                 Divider()
@@ -422,7 +422,7 @@ fun TrackingScreen() {
     // The order is already placed: leaving tracking always returns Home, never to the (now empty) cart.
     androidx.activity.compose.BackHandler { nav.reset(Routes.Home) }
     Box(Modifier.fillMaxSize().background(c.bg)) {
-        TrackingMap(Modifier.fillMaxWidth().fillMaxHeight(0.52f), ride.value, draw.value)
+        TrackingMap(Modifier.fillMaxWidth().fillMaxHeight(0.52f), { ride.value }, { draw.value })
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Icons.AutoMirrored.Rounded.ArrowBack) { nav.reset(Routes.Home) }
             Spacer(Modifier.weight(1f))
@@ -438,11 +438,11 @@ fun TrackingScreen() {
                 Text("Karthik picked up your order · on time", style = MaterialTheme.typography.bodyMedium, color = c.success)
                 Spacer(16.dp)
                 val pulse = rememberInfiniteTransition(label = "seg").animateFloat(0.2f, 0.85f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "s")
-                ProgressSegments(4, 2, pulse.value)
+                ProgressSegments(4, 2, { pulse.value })
                 Spacer(6.dp)
                 Row { listOf("Placed", "Cooked", "On the way", "Delivered").forEachIndexed { i, s -> Text(s, style = MaterialTheme.typography.bodySmall, color = if (i <= 2) c.text else c.textMuted, modifier = Modifier.weight(1f)) } }
                 Spacer(18.dp)
-                FCard(Modifier.fillMaxWidth().tilt3D(4f), padding = PaddingValues(12.dp)) {
+                FCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(CircleShape).background(c.brandSoft), contentAlignment = Alignment.Center) { Text("K", style = MaterialTheme.typography.titleLarge, color = c.brand) }
                         Spacer(Modifier.width(12.dp))
@@ -472,7 +472,7 @@ fun TrackingScreen() {
 
 /** Stylised city map: blocks, roads, a route that draws itself and a rider that follows it. */
 @Composable
-fun TrackingMap(modifier: Modifier, progress: Float, drawn: Float) {
+fun TrackingMap(modifier: Modifier, progress: () -> Float, drawn: () -> Float) {
     val c = Flaver.colors
     val block = if (c.isDark) Color(0xFF241A33) else Color(0xFFE9E6EE)
     val road = if (c.isDark) Color(0xFF15101E) else Color.White
@@ -491,7 +491,7 @@ fun TrackingMap(modifier: Modifier, progress: Float, drawn: Float) {
             moveTo(w * 0.26f, h * 0.98f); lineTo(w * 0.26f, h * 0.7f); lineTo(w * 0.78f, h * 0.7f); lineTo(w * 0.78f, h * 0.22f); lineTo(w * 0.52f, h * 0.22f)
         }
         val pm = PathMeasure().apply { setPath(path, false) }
-        val seg = Path(); pm.getSegment(0f, pm.length * drawn, seg, true)
+        val seg = Path(); pm.getSegment(0f, pm.length * drawn(), seg, true)
         drawPath(seg, brand.copy(alpha = 0.25f), style = Stroke(22f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(seg, brand, style = Stroke(9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         // home + kitchen pins
@@ -499,7 +499,7 @@ fun TrackingMap(modifier: Modifier, progress: Float, drawn: Float) {
         drawCircle(Color(0xFF17121F), 20f, home); drawCircle(Color.White, 8f, home)
         drawCircle(Color.White, 24f, kitchen); drawCircle(Color(0xFF17121F), 16f, kitchen)
         // rider travels from kitchen towards home
-        val pos = pm.getPosition(pm.length * (1f - progress))
+        val pos = pm.getPosition(pm.length * (1f - progress()))
         drawCircle(brand.copy(alpha = 0.22f), 46f, pos)
         drawCircle(Color.White, 26f, pos)
         drawCircle(brand, 18f, pos)

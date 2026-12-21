@@ -2,7 +2,11 @@ package com.semil.flaver.nav
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -46,6 +50,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -72,9 +78,12 @@ import com.semil.flaver.ThemeMode
 import com.semil.flaver.screens.*
 import com.semil.flaver.ui.components.noRippleClick
 import com.semil.flaver.ui.motion.NAV_MS
-import com.semil.flaver.ui.motion.depthNav
+import com.semil.flaver.ui.motion.Emphasized
+import com.semil.flaver.ui.motion.Entrance
+import com.semil.flaver.ui.motion.LocalEntrance
 import com.semil.flaver.ui.theme.Flaver
 import com.semil.flaver.ui.theme.FlaverTheme
+import kotlinx.coroutines.delay
 
 object Routes {
     const val Splash = "splash"; const val Login = "login"; const val Otp = "otp"; const val Location = "location"
@@ -87,21 +96,17 @@ object Routes {
     fun mood(id: String) = "mood/$id"; fun restaurant(id: String) = "restaurant/$id"; fun slot(id: String) = "slot/$id"
 }
 
-class Nav(private val nc: NavHostController, private val app: AppState) {
-    var tabSwitch = false; private set
-    fun go(route: String) { app.isPop = false; tabSwitch = false; nc.navigate(route) { launchSingleTop = true } }
-    fun back() { app.isPop = true; tabSwitch = false; if (!nc.popBackStack()) Unit }
+// [app] stays in the constructor for the screenshot tests.
+class Nav(private val nc: NavHostController, @Suppress("UNUSED_PARAMETER") app: AppState) {
+    fun go(route: String) { nc.navigate(route) { launchSingleTop = true } }
+    fun back() { nc.popBackStack() }
     fun tab(route: String) {
-        val cur = nc.currentDestination?.route
-        if (cur == route) return
-        val from = Routes.tabs.indexOf(cur); val to = Routes.tabs.indexOf(route)
-        app.tabDir = if (from < 0 || to >= from) 1f else -1f
-        app.isPop = false; tabSwitch = true
+        if (nc.currentDestination?.route == route) return
         nc.navigate(route) { popUpTo(Routes.Home) { saveState = true }; launchSingleTop = true; restoreState = true }
     }
     /** Clear the stack and land on [route] (after login, after an order). */
-    fun reset(route: String) { app.isPop = false; tabSwitch = route in Routes.tabs; nc.navigate(route) { popUpTo(0) { inclusive = true }; launchSingleTop = true } }
-    fun replace(route: String) { app.isPop = false; tabSwitch = false; val cur = nc.currentDestination?.route; nc.navigate(route) { if (cur != null) popUpTo(cur) { inclusive = true } } }
+    fun reset(route: String) { nc.navigate(route) { popUpTo(0) { inclusive = true }; launchSingleTop = true } }
+    fun replace(route: String) { val cur = nc.currentDestination?.route; nc.navigate(route) { if (cur != null) popUpTo(cur) { inclusive = true } } }
 }
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("Nav not provided") }
@@ -133,34 +138,34 @@ internal fun Shell(nc: NavHostController, nav: Nav, app: AppState) {
     Box(Modifier.fillMaxSize().background(c.bg)) {
         NavHost(
             nc, startDestination = Routes.Splash, modifier = Modifier.fillMaxSize(),
-            enterTransition = { fadeIn(tween(NAV_MS), initialAlpha = 0.99f) },
-            exitTransition = { fadeOut(tween(NAV_MS), targetAlpha = 0.99f) },
-            popEnterTransition = { fadeIn(tween(NAV_MS), initialAlpha = 0.99f) },
-            popExitTransition = { fadeOut(tween(NAV_MS), targetAlpha = 0.99f) },
+            enterTransition = { pageEnter(direction(pop = false), app.reduceMotion) },
+            exitTransition = { pageExit(direction(pop = false), app.reduceMotion) },
+            popEnterTransition = { pageEnter(direction(pop = true), app.reduceMotion) },
+            popExitTransition = { pageExit(direction(pop = true), app.reduceMotion) },
         ) {
-            screen(Routes.Splash, nav) { SplashScreen() }
-            screen(Routes.Login, nav) { LoginScreen() }
-            screen(Routes.Otp, nav) { OtpScreen() }
-            screen(Routes.Location, nav) { LocationScreen() }
-            screen(Routes.Home, nav) { HomeScreen() }
-            screen(Routes.Explore, nav) { ExploreScreen() }
-            screen(Routes.Takeaway, nav) { TakeawayScreen() }
-            screen(Routes.Orders, nav) { OrdersScreen() }
-            screen(Routes.Profile, nav) { ProfileScreen() }
-            screen(Routes.AskAi, nav) { AskAiScreen() }
-            screen(Routes.Mood, nav) { MoodScreen(it.arguments?.getString("id") ?: "spicy") }
-            screen(Routes.Restaurant, nav) { RestaurantScreen(it.arguments?.getString("id") ?: "kongu") }
-            screen(Routes.Cart, nav) { CartScreen() }
-            screen(Routes.Payment, nav) { PaymentScreen() }
-            screen(Routes.Placed, nav) { PlacedScreen() }
-            screen(Routes.Failed, nav) { FailedScreen() }
-            screen(Routes.Tracking, nav) { TrackingScreen() }
-            screen(Routes.Slot, nav) { SlotScreen(it.arguments?.getString("id") ?: "kongu") }
-            screen(Routes.Ticket, nav) { TicketScreen() }
-            screen(Routes.Ready, nav) { ReadyScreen() }
-            screen(Routes.Collected, nav) { CollectedScreen() }
-            screen(Routes.Notifications, nav) { NotificationsScreen() }
-            screen(Routes.Settings, nav) { SettingsScreen() }
+            screen(Routes.Splash) { SplashScreen() }
+            screen(Routes.Login) { LoginScreen() }
+            screen(Routes.Otp) { OtpScreen() }
+            screen(Routes.Location) { LocationScreen() }
+            screen(Routes.Home) { HomeScreen() }
+            screen(Routes.Explore) { ExploreScreen() }
+            screen(Routes.Takeaway) { TakeawayScreen() }
+            screen(Routes.Orders) { OrdersScreen() }
+            screen(Routes.Profile) { ProfileScreen() }
+            screen(Routes.AskAi) { AskAiScreen() }
+            screen(Routes.Mood) { MoodScreen(it.arguments?.getString("id") ?: "spicy") }
+            screen(Routes.Restaurant) { RestaurantScreen(it.arguments?.getString("id") ?: "kongu") }
+            screen(Routes.Cart) { CartScreen() }
+            screen(Routes.Payment) { PaymentScreen() }
+            screen(Routes.Placed) { PlacedScreen() }
+            screen(Routes.Failed) { FailedScreen() }
+            screen(Routes.Tracking) { TrackingScreen() }
+            screen(Routes.Slot) { SlotScreen(it.arguments?.getString("id") ?: "kongu") }
+            screen(Routes.Ticket) { TicketScreen() }
+            screen(Routes.Ready) { ReadyScreen() }
+            screen(Routes.Collected) { CollectedScreen() }
+            screen(Routes.Notifications) { NotificationsScreen() }
+            screen(Routes.Settings) { SettingsScreen() }
         }
 
         // Back always routes through Nav so the 3D transition knows it is a pop.
@@ -177,10 +182,32 @@ internal fun Shell(nc: NavHostController, nav: Nav, app: AppState) {
     }
 }
 
-private fun NavGraphBuilder.screen(route: String, nav: Nav, content: @Composable AnimatedVisibilityScope.(NavBackStackEntry) -> Unit) {
+/** +1 when the new page comes from the right, -1 from the left. Tabs follow their bottom-bar order. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.direction(pop: Boolean): Int {
+    val from = Routes.tabs.indexOf(initialState.destination.route)
+    val to = Routes.tabs.indexOf(targetState.destination.route)
+    return when {
+        from >= 0 && to >= 0 -> if (to > from) 1 else -1
+        pop -> -1
+        else -> 1
+    }
+}
+
+private fun pageEnter(dir: Int, reduce: Boolean): EnterTransition =
+    if (reduce) fadeIn(tween(NAV_MS))
+    else slideInHorizontally(tween(NAV_MS, easing = Emphasized)) { dir * it / 5 } + fadeIn(tween(NAV_MS))
+
+private fun pageExit(dir: Int, reduce: Boolean): ExitTransition =
+    if (reduce) fadeOut(tween(NAV_MS))
+    else slideOutHorizontally(tween(NAV_MS, easing = Emphasized)) { -dir * it / 10 } + fadeOut(tween(NAV_MS))
+
+private fun NavGraphBuilder.screen(route: String, content: @Composable (NavBackStackEntry) -> Unit) {
     composable(route) { entry ->
-        val isTab = route in Routes.tabs && nav.tabSwitch
-        Box(Modifier.fillMaxSize().depthNav(this, tab = isTab).background(Flaver.colors.bg)) { content(entry) }
+        val entrance = remember { Entrance() }
+        LaunchedEffect(Unit) { delay(600); entrance.done = true }
+        CompositionLocalProvider(LocalEntrance provides entrance) {
+            Box(Modifier.fillMaxSize().background(Flaver.colors.bg)) { content(entry) }
+        }
     }
 }
 
@@ -207,8 +234,8 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = maxWidth / tabItems.size
-            val x by animateDpAsState(w * idx, spring(dampingRatio = 0.68f, stiffness = 380f), label = "ind")
-            Box(Modifier.offset(x = x).width(w).fillMaxHeight().padding(horizontal = 2.dp).shadow(10.dp, RoundedCornerShape(20.dp), spotColor = c.brand)
+            val x = animateDpAsState(w * idx, spring(dampingRatio = 0.68f, stiffness = 380f), label = "ind")
+            Box(Modifier.offset { IntOffset(x.value.roundToPx(), 0) }.width(w).fillMaxHeight().padding(horizontal = 2.dp).shadow(10.dp, RoundedCornerShape(20.dp), spotColor = c.brand)
                 .clip(RoundedCornerShape(20.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.brand.copy(alpha = 0.9f), c.brand))))
             Row(Modifier.fillMaxSize()) {
                 tabItems.forEachIndexed { i, t ->
@@ -221,7 +248,7 @@ fun BottomNav(current: String, onSelect: (String) -> Unit) {
                         Icon(if (sel) t.on else t.off, t.label, tint = if (sel) c.onBrand else c.textMuted,
                             modifier = Modifier.size(23.dp).graphicsLayer {
                                 cameraDistance = 8f * density
-                                rotationY = (1f - lift) * 0f + lift * 0f + (if (sel) (1f - lift) * 180f else 0f)
+                                rotationY = if (sel) (1f - lift) * 180f else 0f
                                 scaleX = 1f + 0.12f * lift; scaleY = scaleX
                                 translationY = -2f * density * lift
                             })

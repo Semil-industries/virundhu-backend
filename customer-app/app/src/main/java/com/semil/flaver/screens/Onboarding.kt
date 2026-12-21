@@ -46,8 +46,8 @@ import com.semil.flaver.R
 import com.semil.flaver.nav.LocalNav
 import com.semil.flaver.nav.Routes
 import com.semil.flaver.ui.components.*
+import com.semil.flaver.ui.motion.pressScale
 import com.semil.flaver.ui.motion.riseIn
-import com.semil.flaver.ui.motion.tilt3D
 import com.semil.flaver.ui.theme.Amethyst
 import com.semil.flaver.ui.theme.Flaver
 import kotlinx.coroutines.delay
@@ -200,7 +200,7 @@ fun LocationScreen() {
         Overline("Saved addresses")
         Spacer(8.dp)
         listOf(Triple(Icons.Outlined.Home, "Home", "12/4, 2nd Cross St, Adyar, Chennai 600020"), Triple(Icons.Outlined.Apartment, "Office", "Tidel Park, Taramani, Chennai 600113")).forEachIndexed { i, (ic, t, s) ->
-            Row(Modifier.riseIn(4 + i).fillMaxWidth().tilt3D(4f).clip(R16).clickable { nav.reset(Routes.Home) }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.riseIn(4 + i).fillMaxWidth().pressScale(0.98f).clip(R16).clickable { nav.reset(Routes.Home) }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconTile(ic, tint = c.text, bg = c.surface)
                 Spacer(Modifier.width(14.dp))
                 Column { Text(t, style = MaterialTheme.typography.titleMedium, color = c.text); Text(s, style = MaterialTheme.typography.bodyMedium, color = c.textSecondary) }
